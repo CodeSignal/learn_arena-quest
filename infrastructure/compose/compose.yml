@@ -1,0 +1,371 @@
+name: arena-quest
+
+# Profiles (start exactly one):
+#   game         the game on its own
+#   backend      + Nakama and PostgreSQL
+#   analytics    + PostgreSQL, the event collector, simulated players and Grafana
+#   experiments  + Nakama, PostgreSQL, the event collector, simulated players
+#                  and GrowthBook (with its MongoDB)
+#   operations   + Nakama, PostgreSQL, the event collector, simulated players,
+#                  Grafana, Prometheus, Loki and the log shipper
+#   full         everything above
+#
+# Only `ingress` publishes a port. Secrets come from .secrets/sandbox.env,
+# which `make up` generates and passes with --env-file.
+#
+# Every service has a port of its own, so the same images also run where all
+# of them share one host (see single-host.yml and docs/single-host.md). Nothing
+# is shared between containers but the network: no volumes.
+#
+# Each image is built here and also published. IMAGE_PREFIX and IMAGE_TAG pick
+# which published ones `make up PULL=1` fetches instead of building.
+
+services:
+  workspace-api:
+    profiles: ['game', 'backend', 'analytics', 'experiments', 'operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}workspace-api:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: apps/workspace-api/Dockerfile
+    expose:
+      - '8080'
+    environment:
+      PORT: '8080'
+      APP_VERSION: '0.1.0'
+      SINGLE_HOST: ${SINGLE_HOST:-}
+      # Whoever opens the sandbox is signed in to the admin tools. These stay
+      # on the server; the browser is only ever given a tool's own session.
+      AUTO_SIGN_IN: ${AUTO_SIGN_IN:-true}
+      GROWTHBOOK_ADMIN_EMAIL: ${GROWTHBOOK_ADMIN_EMAIL}
+      GROWTHBOOK_ADMIN_PASSWORD: ${GROWTHBOOK_ADMIN_PASSWORD}
+      NAKAMA_CONSOLE_USERNAME: ${NAKAMA_CONSOLE_USERNAME}
+      NAKAMA_CONSOLE_PASSWORD: ${NAKAMA_CONSOLE_PASSWORD}
+      # For `make clock`, `make event`, `make fault`, and the scheduler, which
+      # call the game server's admin RPCs from inside the sandbox's network.
+      NAKAMA_RUNTIME_HTTP_KEY: ${NAKAMA_RUNTIME_HTTP_KEY}
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8080/workspace-api/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  ingress:
+    profiles: ['game', 'backend', 'analytics', 'experiments', 'operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}ingress:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: infrastructure/nginx/Dockerfile
+    ports:
+      - '3000:3000'
+    environment:
+      SINGLE_HOST: ${SINGLE_HOST:-}
+      # Which version of the game is served at /: blank, player, playable, or final.
+      GAME_VERSION: ${GAME_VERSION:-final}
+      # A development server to show at /game/ instead of the built game.
+      GAME_UPSTREAM: ${GAME_UPSTREAM:-}
+      # Added to sign-in requests by the proxy, so the key never reaches the browser.
+      NAKAMA_SERVER_KEY: ${NAKAMA_SERVER_KEY}
+      # With automatic sign-in, the proxy tells Grafana who is signed in.
+      AUTO_SIGN_IN: ${AUTO_SIGN_IN:-true}
+      GRAFANA_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      # Requests are also sent to the log shipper when there is one.
+      OBSERVABILITY: ${OBSERVABILITY:-false}
+      FRAME_ANCESTORS: ${FRAME_ANCESTORS:-'self'}
+    depends_on:
+      workspace-api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3000/healthz | grep -q ok']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  postgres:
+    profiles: ['backend', 'analytics', 'experiments', 'operations', 'full']
+    image: postgres:16.15-alpine
+    expose:
+      - '5432'
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # For `make sql`, which runs queries here as the read-only role.
+      ANALYTICS_DB: ${ANALYTICS_DB}
+      ANALYTICS_READER_USER: ${ANALYTICS_READER_USER}
+      ANALYTICS_READER_PASSWORD: ${ANALYTICS_READER_PASSWORD}
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  nakama:
+    profiles: ['backend', 'experiments', 'operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}nakama:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: infrastructure/nakama/Dockerfile
+    expose:
+      - '7350'
+      - '7351'
+      # Metrics, for Prometheus.
+      - '9100'
+    environment:
+      SINGLE_HOST: ${SINGLE_HOST:-}
+      OBSERVABILITY: ${OBSERVABILITY:-false}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      NAKAMA_CONSOLE_USERNAME: ${NAKAMA_CONSOLE_USERNAME}
+      NAKAMA_CONSOLE_PASSWORD: ${NAKAMA_CONSOLE_PASSWORD}
+      NAKAMA_CONSOLE_SIGNING_KEY: ${NAKAMA_CONSOLE_SIGNING_KEY}
+      NAKAMA_SERVER_KEY: ${NAKAMA_SERVER_KEY}
+      NAKAMA_SESSION_ENCRYPTION_KEY: ${NAKAMA_SESSION_ENCRYPTION_KEY}
+      NAKAMA_SESSION_REFRESH_ENCRYPTION_KEY: ${NAKAMA_SESSION_REFRESH_ENCRYPTION_KEY}
+      NAKAMA_RUNTIME_HTTP_KEY: ${NAKAMA_RUNTIME_HTTP_KEY}
+      # The server module reports the rewards it grants to the event collector.
+      COLLECTOR_SERVER_KEY: ${COLLECTOR_SERVER_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', '/nakama/nakama', 'healthcheck']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Receives the game's gameplay events and stores them. At start it creates
+  # the analytics database, its tables and views, and the two roles that use it.
+  event-collector:
+    profiles: ['analytics', 'experiments', 'operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}event-collector:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: apps/event-collector/Dockerfile
+    expose:
+      - '8090'
+      # Metrics and fault switches, for the sandbox itself.
+      - '9101'
+    environment:
+      PORT: '8090'
+      ADMIN_PORT: '9101'
+      SINGLE_HOST: ${SINGLE_HOST:-}
+      OBSERVABILITY: ${OBSERVABILITY:-false}
+      # Events that arrive with this key are stored as the game server's own.
+      COLLECTOR_SERVER_KEY: ${COLLECTOR_SERVER_KEY}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      ANALYTICS_DB: ${ANALYTICS_DB}
+      ANALYTICS_WRITER_USER: ${ANALYTICS_WRITER_USER}
+      ANALYTICS_WRITER_PASSWORD: ${ANALYTICS_WRITER_PASSWORD}
+      ANALYTICS_READER_USER: ${ANALYTICS_READER_USER}
+      ANALYTICS_READER_PASSWORD: ${ANALYTICS_READER_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8090/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+  # Runs once: loads the simulated players' events. `make simulate`, `make
+  # load`, and `make seed` run it again with other commands.
+  dataset:
+    profiles: ['analytics', 'experiments', 'operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}simulator:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: apps/simulator/Dockerfile
+    restart: 'no'
+    environment:
+      SINGLE_HOST: ${SINGLE_HOST:-}
+      ANALYTICS_DB: ${ANALYTICS_DB}
+      ANALYTICS_WRITER_USER: ${ANALYTICS_WRITER_USER}
+      ANALYTICS_WRITER_PASSWORD: ${ANALYTICS_WRITER_PASSWORD}
+    depends_on:
+      event-collector:
+        condition: service_healthy
+
+  grafana:
+    profiles: ['analytics', 'operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}grafana:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: infrastructure/grafana/Dockerfile
+    expose:
+      - '3001'
+    environment:
+      SINGLE_HOST: ${SINGLE_HOST:-}
+      # The dashboards and alerts over Prometheus and Loki are provisioned only
+      # where those two run (`make` sets this for operations and full).
+      OBSERVABILITY: ${OBSERVABILITY:-false}
+      GF_SERVER_ROOT_URL: ${PUBLIC_ORIGIN:-http://localhost:3000}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: 'true'
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      # The workspace page shows Grafana in a frame.
+      GF_SECURITY_ALLOW_EMBEDDING: 'true'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      # Automatic sign-in: the proxy names the signed-in user in a header.
+      # Only the proxy can reach Grafana, and it always sets that header itself.
+      GF_AUTH_PROXY_ENABLED: ${AUTO_SIGN_IN:-true}
+      GF_AUTH_PROXY_HEADER_NAME: X-WEBAUTH-USER
+      GF_AUTH_PROXY_HEADER_PROPERTY: username
+      GF_AUTH_PROXY_AUTO_SIGN_UP: 'false'
+      # Nothing below may reach the internet from a sandbox.
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_ANALYTICS_FEEDBACK_LINKS_ENABLED: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: 'false'
+      GF_NEWS_NEWS_FEED_ENABLED: 'false'
+      # Read by the provisioned data source: the analytics database, read-only.
+      ANALYTICS_DB: ${ANALYTICS_DB}
+      ANALYTICS_READER_USER: ${ANALYTICS_READER_USER}
+      ANALYTICS_READER_PASSWORD: ${ANALYTICS_READER_PASSWORD}
+    depends_on:
+      # The collector creates the database and the role Grafana reads with.
+      event-collector:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:3001/api/health | grep -q ok']
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 15s
+
+  mongo:
+    profiles: ['experiments', 'full']
+    image: mongo:7.0.19
+    expose:
+      - '27017'
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${GROWTHBOOK_MONGO_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${GROWTHBOOK_MONGO_PASSWORD}
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  growthbook:
+    profiles: ['experiments', 'full']
+    image: growthbook/growthbook:5.2.0
+    expose:
+      - '3200'
+      - '3210'
+    environment:
+      # Its screens and its API, each on a port of its own: 3000 is the
+      # sandbox's front door.
+      PORT: '3200'
+      BACKEND_PORT: '3210'
+      APP_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}/growthbook
+      API_HOST: ${PUBLIC_ORIGIN:-http://localhost:3000}/growthbook-api
+      MONGODB_URI: mongodb://${GROWTHBOOK_MONGO_USER}:${GROWTHBOOK_MONGO_PASSWORD}@${SINGLE_HOST:-mongo}:27017/growthbook?authSource=admin
+      JWT_SECRET: ${GROWTHBOOK_JWT_SECRET}
+      ENCRYPTION_KEY: ${GROWTHBOOK_ENCRYPTION_KEY}
+      NODE_ENV: production
+      DISABLE_TELEMETRY: 'true'
+    depends_on:
+      mongo:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:3210/auth/hasorgs').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+
+  # Runs once: creates the GrowthBook account, its connection to the analytics
+  # database, the metrics, the experiment and the game's flags, and the client
+  # key the game reads its flags with.
+  growthbook-setup:
+    profiles: ['experiments', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}growthbook-setup:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: infrastructure/growthbook/Dockerfile
+    restart: 'no'
+    environment:
+      SINGLE_HOST: ${SINGLE_HOST:-}
+      GROWTHBOOK_ADMIN_EMAIL: ${GROWTHBOOK_ADMIN_EMAIL}
+      GROWTHBOOK_ADMIN_PASSWORD: ${GROWTHBOOK_ADMIN_PASSWORD}
+      # GrowthBook reads the analytics database with the read-only role.
+      ANALYTICS_DB: ${ANALYTICS_DB}
+      ANALYTICS_READER_USER: ${ANALYTICS_READER_USER}
+      ANALYTICS_READER_PASSWORD: ${ANALYTICS_READER_PASSWORD}
+    depends_on:
+      growthbook:
+        condition: service_healthy
+      # The experiment starts on the day its first player was put in it, and
+      # its first results are worked out from the simulated players.
+      dataset:
+        condition: service_completed_successfully
+
+  # ---- Operations: metrics and logs ----
+  # None of these is reachable from outside the sandbox. Grafana is the way in.
+
+  prometheus:
+    profiles: ['operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}prometheus:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: infrastructure/prometheus/Dockerfile
+    expose:
+      - '9090'
+    environment:
+      SINGLE_HOST: ${SINGLE_HOST:-}
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:9090/-/ready']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  loki:
+    profiles: ['operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}loki:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: infrastructure/loki/Dockerfile
+    expose:
+      - '3100'
+
+  # Receives the services' log lines over the network and sends them to Loki.
+  log-shipper:
+    profiles: ['operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}log-shipper:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: infrastructure/fluent-bit/Dockerfile
+    expose:
+      - '5140/udp'
+      - '5141/udp'
+      - '5142/udp'
+    environment:
+      LOKI_HOST: ${SINGLE_HOST:-loki}
+    depends_on:
+      - loki

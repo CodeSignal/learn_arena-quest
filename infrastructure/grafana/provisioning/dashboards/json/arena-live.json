@@ -1,0 +1,257 @@
+{
+  "uid": "arena-live",
+  "title": "Arena Quest live events",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "timezone": "utc",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "5s",
+  "tags": ["arena-quest"],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Events in the period",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS events FROM gameplay_events WHERE source = 'game' AND $__timeFilter(received_at)",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Players",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(DISTINCT player_id) AS players FROM gameplay_events WHERE source = 'game' AND $__timeFilter(received_at)",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Rounds",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(DISTINCT session_id) AS rounds FROM gameplay_events WHERE source = 'game' AND event_type = 'session_started' AND $__timeFilter(received_at)",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Seconds from happening to stored (median)",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT round(percentile_cont(0.5) WITHIN GROUP (ORDER BY extract(epoch FROM received_at - occurred_at))::numeric, 1) AS seconds FROM gameplay_events WHERE source = 'game' AND $__timeFilter(received_at)",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "description": "How long events wait in the browser before the collector has them.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Events per minute by type",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('minute', received_at) AS time, event_type AS metric, count(*) AS events\nFROM gameplay_events WHERE source = 'game' AND $__timeFilter(received_at) GROUP BY 1, 2 ORDER BY 1",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Latest rounds",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT started_at AS started, left(player_id, 8) AS player, outcome, score, kills, coins,\n       round(duration_seconds, 1) AS seconds, level_reached AS level\nFROM sessions WHERE source = 'game' AND $__timeFilter(started_at) ORDER BY started_at DESC LIMIT 20",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Latest events",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT occurred_at AS at, event_type AS event, properties::text AS properties\nFROM gameplay_events WHERE source = 'game' AND $__timeFilter(received_at) ORDER BY occurred_at DESC LIMIT 30",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ]
+    }
+  ]
+}

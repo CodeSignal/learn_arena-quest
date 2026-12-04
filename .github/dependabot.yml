@@ -1,0 +1,10 @@
+# Keeps the design-system submodule current. Each bump arrives as a pull
+# request, so CI runs against the new design system before it is merged.
+version: 2
+updates:
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: daily
+    commit-message:
+      prefix: design-system

@@ -1,0 +1,90 @@
+export const GAME_CORE_VERSION = 1 as const;
+export {
+  ARENA_COLUMNS,
+  ARENA_ROWS,
+  CONFIG_VERSION,
+  DEFAULT_CONFIG,
+  TEST_CONFIG,
+  TILE_SIZE,
+  VIEWPORT_HEIGHT,
+  VIEWPORT_WIDTH,
+  parseGameplayConfig,
+  syncPrimaryWeapon,
+  type GameplayConfig,
+} from './config.js';
+export { createRng, type Rng } from './rng.js';
+export {
+  ARENA_LAYOUTS,
+  ARENA_LAYOUT_NAMES,
+  arenaWallTiles,
+  isArenaLayout,
+  pickArenaLayout,
+  type ArenaLayoutId,
+  type TilePoint,
+} from './layouts.js';
+export { levelFromXp, xpCostForLevel, xpProgress } from './xp.js';
+export {
+  applyContactDamage,
+  applyUpgrade,
+  applyWeaponHit,
+  cleaveSectorPoints,
+  collectPickup,
+  comboMultiplier,
+  createWorld,
+  currentWave,
+  dashReadiness,
+  inCleave,
+  intendedVelocity,
+  isEndless,
+  isSpawning,
+  orbitPositions,
+  playerVelocity,
+  remainingSeconds,
+  removeProjectile,
+  step,
+  surgeMinutes,
+  type PhysicsOwner,
+  type World,
+  type WorldOptions,
+} from './simulation.js';
+export { metaUpgradeCost, purchaseMetaUpgrade, purchaseWeapon } from './economy.js';
+export {
+  leaderboardWindow,
+  rankLeaderboard,
+  rivalLeaderboard,
+  type LeaderboardEntry,
+  type RankedEntry,
+} from './leaderboard.js';
+export {
+  DEFAULT_ARCHETYPES,
+  DEFAULT_META_UPGRADES,
+  DEFAULT_UPGRADES,
+  DEFAULT_WAVES,
+  DEFAULT_WEAPONS,
+  ENEMY_KINDS,
+  UPGRADE_HINTS,
+  WEAPON_HINTS,
+  UPGRADE_IDS,
+  WEAPON_KINDS,
+  weaponById,
+  type EnemyArchetype,
+  type EnemyKind,
+  type MetaUpgradeDefinition,
+  type UpgradeDefinition,
+  type UpgradeId,
+  type WaveDefinition,
+  type WeaponDefinition,
+  type WeaponKind,
+} from './catalogs.js';
+export { GAMEPLAY_EVENT_TYPES, type GameplayEvent, type GameplayEventType } from './events.js';
+export type {
+  AttackFlash,
+  Enemy,
+  Pickup,
+  PickupKind,
+  PlayerProfile,
+  Projectile,
+  RoundPhase,
+  SessionResult,
+  SimInput,
+} from './types.js';

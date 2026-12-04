@@ -1,0 +1,146 @@
+PROFILE ?= game
+# Which version of the game is served at /: blank, player, playable, or final.
+GAME_VERSION ?= final
+export GAME_VERSION
+BASE_URL ?= http://localhost:3000
+COMPOSE_FILE := infrastructure/compose/compose.yml
+# The address people open the sandbox at. GrowthBook and Grafana need to know it.
+PUBLIC_ORIGIN ?= http://localhost:3000
+export PUBLIC_ORIGIN
+# Whoever opens the sandbox is signed in to the admin tools. `false` makes
+# every tool ask for the sign-in values in .secrets/sandbox.env.
+AUTO_SIGN_IN ?= true
+export AUTO_SIGN_IN
+# Profiles with Prometheus and Loki. In these the services also write their
+# logs to a shared folder, and Grafana gets the dashboards and alerts over them.
+OBSERVABILITY := $(if $(filter operations full,$(PROFILE)),true,false)
+export OBSERVABILITY
+# TOPOLOGY=single-host puts every service on one host, each on its own port
+# (see docs/single-host.md).
+TOPOLOGY ?= compose
+ifeq ($(TOPOLOGY),single-host)
+SINGLE_HOST := 127.0.0.1
+export SINGLE_HOST
+TOPOLOGY_FILES := -f infrastructure/compose/single-host.yml
+endif
+# Which published images `make up PULL=1` fetches instead of building.
+IMAGE_PREFIX ?= arena-quest/
+IMAGE_TAG ?= dev
+export IMAGE_PREFIX IMAGE_TAG
+COMPOSE_ALL := docker compose --env-file .secrets/sandbox.env -f $(COMPOSE_FILE) $(TOPOLOGY_FILES)
+COMPOSE := $(COMPOSE_ALL) --profile $(PROFILE)
+# One-off commands build their image first, unless published ones are in use.
+RUN_BUILD := $(if $(PULL),,--build)
+
+# Settings for `make simulate`. The defaults are the baseline dataset.
+PLAYERS ?= 1000
+DAYS ?= 30
+SEED ?= 42
+
+.PHONY: up down health bootstrap verify-profile test-verify-profile simulate sql verify-dataset clock event fault load reset state seed images
+
+bootstrap:
+	@./scripts/bootstrap.sh
+
+# PULL=1 uses published images (IMAGE_PREFIX, IMAGE_TAG) and builds nothing.
+up: bootstrap
+	$(COMPOSE) up -d $(if $(PULL),--no-build --pull always,--build)
+	@$(MAKE) health
+	@echo $(BASE_URL)
+
+# Stops everything, whichever profile started it, and removes its data. So
+# switching profiles is `make down` and then `make up PROFILE=<the other>`.
+down: bootstrap
+	docker compose --env-file .secrets/sandbox.env -f $(COMPOSE_FILE) -f infrastructure/compose/single-host.yml --profile '*' down --remove-orphans --volumes
+
+health:
+	./scripts/health.sh $(BASE_URL)
+
+verify-profile:
+	./scripts/verify-profile.sh $(PROFILE)
+
+test-verify-profile:
+	./scripts/test-verify-profile.sh
+
+# Replaces the simulated players with a newly generated set. Needs a profile
+# with the event collector: analytics, experiments, or full.
+#   make simulate PROFILE=analytics PLAYERS=200 DAYS=14 SEED=7
+#   make simulate PROFILE=analytics PLAYERS=50 DAYS=7 COMBAT=1   (every kill, pickup, and hit)
+simulate: bootstrap
+	$(COMPOSE) run $(RUN_BUILD) --rm dataset simulate --players $(PLAYERS) --days $(DAYS) --seed $(SEED) $(if $(COMBAT),--combat-events)
+
+# Runs a query on the analytics database as the role that may only read.
+#   make sql PROFILE=analytics QUERY="SELECT count(*) FROM sessions"
+#   make sql PROFILE=analytics FILE=query.sql
+PSQL := PGPASSWORD="$$ANALYTICS_READER_PASSWORD" psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -U "$$ANALYTICS_READER_USER" -d "$$ANALYTICS_DB"
+sql: bootstrap
+ifdef FILE
+	@$(COMPOSE) exec -T postgres sh -c '$(PSQL)' < $(FILE)
+else
+	@$(COMPOSE) exec -T postgres sh -c '$(PSQL) -c "$$1"' sh "$(QUERY)"
+endif
+
+# Checks that queries on the loaded baseline give the numbers in its manifest.
+verify-dataset:
+	./scripts/verify-dataset.sh $(PROFILE)
+
+# The sandbox's controls, run inside the workspace-api container.
+LAB := $(COMPOSE) exec -T workspace-api node dist/cli.js
+
+# The game server's clock. Needs a profile with Nakama.
+#   make clock PROFILE=backend              show it
+#   make clock PROFILE=backend ADVANCE=1d   move it forward: 90s, 15m, 6h, 1d, 2w
+#   make clock PROFILE=backend RESET=1      back to the real time
+clock: bootstrap
+	@$(LAB) clock $(if $(ADVANCE),advance $(ADVANCE),$(if $(RESET),reset,))
+
+# A new live event, open from now for DURATION of the game server's clock.
+#   make event PROFILE=backend ID=friday-cup DURATION=10m
+#   make event PROFILE=backend ID=veterans DURATION=7d MIN_RUNS=3 NAME="Veterans week"
+DURATION ?= 10m
+MIN_RUNS ?= 0
+event: bootstrap
+	@$(LAB) event "$(ID)" "$(DURATION)" "$(MIN_RUNS)" $(NAME)
+
+# Faults: make the game server or the event collector slow or failing on purpose.
+#   make fault PROFILE=full                                    show them all
+#   make fault PROFILE=full SET="game_rpc_delay_ms=800"
+#   make fault PROFILE=full SET="collector_error_rate=0.5 game_reward_failure_rate=1"
+#   make fault PROFILE=full CLEAR=1
+fault: bootstrap
+	@$(LAB) fault $(if $(CLEAR),clear,$(if $(SET),set $(SET),))
+
+# Live load: players playing right now, through the sandbox's front door. They
+# send events to the collector and, where there is a game server, report runs.
+#   make load PROFILE=operations                      10 players for 60 seconds
+#   make load PROFILE=full LOAD_PLAYERS=40 LOAD_SECONDS=300
+LOAD_PLAYERS ?= 10
+LOAD_SECONDS ?= 60
+load: bootstrap
+	$(COMPOSE) run $(RUN_BUILD) --rm --no-deps dataset play --url http://$(if $(SINGLE_HOST),$(SINGLE_HOST),ingress):3000 --players $(LOAD_PLAYERS) --seconds $(LOAD_SECONDS) --seed $(SEED)
+
+# Back to how a new sandbox starts, in about a second: no players, no runs, no
+# coins, no played events, no faults, the clock at the real time. The
+# simulated players and GrowthBook are left as they are.
+reset: bootstrap
+	@$(LAB) reset
+
+# The game server's state as JSON: players by the id their game signed in
+# with, the ledger by reason, and the events. No times and no random ids, so
+# the same reset, seed, and actions print the same text on any sandbox.
+state: bootstrap
+	@$(LAB) state
+
+# A fixed cast of players for the game server: each signs in, plays, and some
+# claim the daily reward, join the weekly event, and buy something. The same
+# SEED_PLAYERS and SEED after a reset always give the same state.
+#   make reset PROFILE=backend && make seed PROFILE=backend && make state PROFILE=backend
+SEED_PLAYERS ?= 20
+seed: bootstrap
+	$(COMPOSE) run $(RUN_BUILD) --rm --no-deps dataset seed --url http://$(if $(SINGLE_HOST),$(SINGLE_HOST),ingress):3000 --players $(SEED_PLAYERS) --seed $(SEED)
+
+# Builds every image under the names it would be published with, and pushes
+# nothing. A release does the same and then pushes (.github/workflows/release.yml).
+#   make images IMAGE_PREFIX=ghcr.io/owner/repository/ IMAGE_TAG=v1
+images: bootstrap
+	$(COMPOSE_ALL) --profile '*' build

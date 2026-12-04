@@ -1,0 +1,4 @@
+services:
+  workspace-api:
+    ports:
+      - '3001:8080'

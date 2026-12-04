@@ -1,0 +1,311 @@
+{
+  "generator": {
+    "version": 1,
+    "gameConfigVersion": "3.0.0"
+  },
+  "scenario": {
+    "name": "baseline",
+    "seed": 42,
+    "players": 1000,
+    "days": 30,
+    "start": "2026-11-01",
+    "combatEvents": false,
+    "experiment": {
+      "id": "coin-reward-test",
+      "variants": {
+        "0": {
+          "coinMultiplier": 1,
+          "churnMultiplier": 1
+        },
+        "1": {
+          "coinMultiplier": 1.5,
+          "churnMultiplier": 0.7
+        }
+      }
+    }
+  },
+  "checksum": "sha256:fc8792064e8daf20a3896824fbd79fed2f87992651aa510215f577954abd3e2c",
+  "totals": {
+    "events": 202627,
+    "players": 1000,
+    "sessions": 8071,
+    "byType": {
+      "experiment_exposed": 8071,
+      "level_up": 87158,
+      "session_ended": 7616,
+      "session_started": 8071,
+      "upgrade_purchased": 91711
+    }
+  },
+  "daily": [
+    {
+      "date": "2026-11-01",
+      "newPlayers": 49,
+      "activePlayers": 49,
+      "sessions": 72
+    },
+    {
+      "date": "2026-11-02",
+      "newPlayers": 38,
+      "activePlayers": 61,
+      "sessions": 80
+    },
+    {
+      "date": "2026-11-03",
+      "newPlayers": 48,
+      "activePlayers": 85,
+      "sessions": 125
+    },
+    {
+      "date": "2026-11-04",
+      "newPlayers": 33,
+      "activePlayers": 84,
+      "sessions": 117
+    },
+    {
+      "date": "2026-11-05",
+      "newPlayers": 35,
+      "activePlayers": 90,
+      "sessions": 137
+    },
+    {
+      "date": "2026-11-06",
+      "newPlayers": 31,
+      "activePlayers": 90,
+      "sessions": 138
+    },
+    {
+      "date": "2026-11-07",
+      "newPlayers": 31,
+      "activePlayers": 108,
+      "sessions": 166
+    },
+    {
+      "date": "2026-11-08",
+      "newPlayers": 45,
+      "activePlayers": 136,
+      "sessions": 192
+    },
+    {
+      "date": "2026-11-09",
+      "newPlayers": 26,
+      "activePlayers": 115,
+      "sessions": 172
+    },
+    {
+      "date": "2026-11-10",
+      "newPlayers": 33,
+      "activePlayers": 140,
+      "sessions": 220
+    },
+    {
+      "date": "2026-11-11",
+      "newPlayers": 28,
+      "activePlayers": 134,
+      "sessions": 231
+    },
+    {
+      "date": "2026-11-12",
+      "newPlayers": 23,
+      "activePlayers": 130,
+      "sessions": 230
+    },
+    {
+      "date": "2026-11-13",
+      "newPlayers": 30,
+      "activePlayers": 132,
+      "sessions": 229
+    },
+    {
+      "date": "2026-11-14",
+      "newPlayers": 44,
+      "activePlayers": 188,
+      "sessions": 298
+    },
+    {
+      "date": "2026-11-15",
+      "newPlayers": 36,
+      "activePlayers": 193,
+      "sessions": 325
+    },
+    {
+      "date": "2026-11-16",
+      "newPlayers": 36,
+      "activePlayers": 186,
+      "sessions": 285
+    },
+    {
+      "date": "2026-11-17",
+      "newPlayers": 26,
+      "activePlayers": 177,
+      "sessions": 296
+    },
+    {
+      "date": "2026-11-18",
+      "newPlayers": 25,
+      "activePlayers": 174,
+      "sessions": 318
+    },
+    {
+      "date": "2026-11-19",
+      "newPlayers": 23,
+      "activePlayers": 181,
+      "sessions": 306
+    },
+    {
+      "date": "2026-11-20",
+      "newPlayers": 28,
+      "activePlayers": 177,
+      "sessions": 269
+    },
+    {
+      "date": "2026-11-21",
+      "newPlayers": 45,
+      "activePlayers": 230,
+      "sessions": 362
+    },
+    {
+      "date": "2026-11-22",
+      "newPlayers": 41,
+      "activePlayers": 235,
+      "sessions": 397
+    },
+    {
+      "date": "2026-11-23",
+      "newPlayers": 28,
+      "activePlayers": 206,
+      "sessions": 371
+    },
+    {
+      "date": "2026-11-24",
+      "newPlayers": 33,
+      "activePlayers": 198,
+      "sessions": 351
+    },
+    {
+      "date": "2026-11-25",
+      "newPlayers": 33,
+      "activePlayers": 212,
+      "sessions": 365
+    },
+    {
+      "date": "2026-11-26",
+      "newPlayers": 27,
+      "activePlayers": 209,
+      "sessions": 378
+    },
+    {
+      "date": "2026-11-27",
+      "newPlayers": 31,
+      "activePlayers": 223,
+      "sessions": 379
+    },
+    {
+      "date": "2026-11-28",
+      "newPlayers": 37,
+      "activePlayers": 253,
+      "sessions": 409
+    },
+    {
+      "date": "2026-11-29",
+      "newPlayers": 24,
+      "activePlayers": 271,
+      "sessions": 434
+    },
+    {
+      "date": "2026-11-30",
+      "newPlayers": 33,
+      "activePlayers": 232,
+      "sessions": 419
+    }
+  ],
+  "retention": {
+    "day1": {
+      "players": 967,
+      "returned": 485,
+      "rate": 0.5016
+    },
+    "day7": {
+      "players": 782,
+      "returned": 203,
+      "rate": 0.2596
+    },
+    "day14": {
+      "players": 566,
+      "returned": 115,
+      "rate": 0.2032
+    }
+  },
+  "sessions": {
+    "finished": 7616,
+    "abandoned": 455,
+    "averageDurationSeconds": 215.85,
+    "medianDurationSeconds": 221
+  },
+  "economy": {
+    "coinsEarned": 46958380,
+    "coinsSpent": 2172193,
+    "purchases": 4676
+  },
+  "experiment": {
+    "id": "coin-reward-test",
+    "variants": {
+      "0": {
+        "players": 501,
+        "sessions": 3963,
+        "coinsPerFinishedSession": 4951.35,
+        "day1": {
+          "players": 482,
+          "returned": 234,
+          "rate": 0.4855
+        },
+        "day7": {
+          "players": 404,
+          "returned": 101,
+          "rate": 0.25
+        }
+      },
+      "1": {
+        "players": 499,
+        "sessions": 4108,
+        "coinsPerFinishedSession": 7327.13,
+        "day1": {
+          "players": 485,
+          "returned": 251,
+          "rate": 0.5175
+        },
+        "day7": {
+          "players": 378,
+          "returned": 102,
+          "rate": 0.2698
+        }
+      }
+    }
+  },
+  "personas": {
+    "casual": {
+      "players": 264,
+      "sessions": 1395
+    },
+    "dedicated": {
+      "players": 64,
+      "sessions": 2310
+    },
+    "newcomer": {
+      "players": 402,
+      "sessions": 1021
+    },
+    "regular": {
+      "players": 141,
+      "sessions": 2007
+    },
+    "returning": {
+      "players": 76,
+      "sessions": 443
+    },
+    "spender": {
+      "players": 53,
+      "sessions": 895
+    }
+  }
+}

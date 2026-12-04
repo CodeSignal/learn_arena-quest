@@ -1,0 +1,14 @@
+{
+  "name": "@arena-quest/workspace",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ../../scripts/vendor-design-system.js && vite",
+    "build": "node ../../scripts/vendor-design-system.js && tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "vite": "8.3.6"
+  }
+}

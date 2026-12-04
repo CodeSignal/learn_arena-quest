@@ -1,0 +1,19 @@
+{
+  "name": "@arena-quest/event-collector",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arena-quest/contracts": "workspace:*",
+    "postgres": "4.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "vite": "8.3.6"
+  }
+}

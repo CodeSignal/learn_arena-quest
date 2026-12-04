@@ -1,0 +1,6 @@
+ingress
+workspace-api
+postgres
+event-collector
+dataset
+grafana

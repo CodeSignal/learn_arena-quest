@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Arena Quest</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #060c1c;
+        color: #8892b0;
+        font-family: system-ui, sans-serif;
+      }
+      #game-stage {
+        position: relative;
+        height: 100%;
+        display: grid;
+        place-items: center;
+      }
+      #empty-note {
+        position: absolute;
+        margin: 0;
+      }
+      #game-canvas {
+        position: relative;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <main id="game-stage">
+      <!-- Shown until an Excalibur engine draws on the canvas. -->
+      <p id="empty-note">No game yet. Start in <code>src/main.ts</code>.</p>
+      <canvas id="game-canvas"></canvas>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

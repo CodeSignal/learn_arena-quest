@@ -1,0 +1,9 @@
+ingress
+workspace-api
+postgres
+nakama
+event-collector
+dataset
+mongo
+growthbook
+growthbook-setup

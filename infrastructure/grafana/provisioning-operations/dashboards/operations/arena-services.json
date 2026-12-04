@@ -1,0 +1,727 @@
+{
+  "uid": "arena-services",
+  "title": "Arena Quest services",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "timezone": "utc",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "refresh": "5s",
+  "tags": ["arena-quest", "operations"],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Game server",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "up{job=\"nakama\"}",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Up",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "description": "Whether Prometheus could read the game server's metrics at its last try.",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Event collector",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "up{job=\"event-collector\"}",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Down",
+                  "color": "red"
+                },
+                "1": {
+                  "text": "Up",
+                  "color": "green"
+                }
+              }
+            }
+          ],
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "description": "Whether Prometheus could read the event collector's metrics at its last try.",
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Requests per second, all of the sandbox",
+      "type": "stat",
+      "datasource": {
+        "type": "loki",
+        "uid": "arena-loki"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "sum(rate({service=\"ingress\"}[1m]))",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "arena-loki"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "description": "Counted from the ingress's log, which has one line per request.",
+      "options": {
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Events stored per minute",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 13,
+        "y": 0,
+        "w": 5,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(telemetry_events_accepted_total[1m])) * 60",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Rounds finished per minute",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(game_sessions_completed_total[1m])) * 60",
+          "editorMode": "code",
+          "instant": true,
+          "range": false,
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "graphMode": "none",
+        "reduceOptions": {
+          "calcs": ["lastNotNull"]
+        }
+      }
+    },
+    {
+      "id": 6,
+      "title": "Ingress: requests per second, by status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "loki",
+        "uid": "arena-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (status_class) (rate({service=\"ingress\"} | json | __error__=\"\" [1m]))",
+          "editorMode": "code",
+          "legendFormat": "{{status_class}}",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "arena-loki"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "description": "Everything a browser asks the sandbox for passes through the ingress. 5xx means a service behind it failed."
+    },
+    {
+      "id": 7,
+      "title": "Event collector: batches per second, by status",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (status_class) (rate(http_requests_total{service=\"event-collector\",route=\"/events\"}[1m]))",
+          "editorMode": "code",
+          "legendFormat": "{{status_class}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "title": "Event collector: time to handle a batch",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(http_request_duration_seconds_bucket{service=\"event-collector\",route=\"/events\"}[1m])))",
+          "editorMode": "code",
+          "legendFormat": "median",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service=\"event-collector\",route=\"/events\"}[1m])))",
+          "editorMode": "code",
+          "legendFormat": "95th percentile",
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "title": "Game server: time per RPC, 95th percentile",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "max by (rpc_id) (nakama_latency{transport=\"api_rpc\",quantile=\"0.95\"})",
+          "editorMode": "code",
+          "legendFormat": "{{rpc_id}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "description": "As Nakama reports it for each RPC of the server module."
+    },
+    {
+      "id": 10,
+      "title": "Events per second, by what happened to them",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(telemetry_events_accepted_total[1m]))",
+          "editorMode": "code",
+          "legendFormat": "stored",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        },
+        {
+          "expr": "sum(rate(telemetry_events_duplicate_total[1m]))",
+          "editorMode": "code",
+          "legendFormat": "already stored",
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        },
+        {
+          "expr": "sum(rate(telemetry_events_rejected_total[1m]))",
+          "editorMode": "code",
+          "legendFormat": "refused",
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        },
+        {
+          "expr": "sum(rate(telemetry_ingest_failures_total[1m]))",
+          "editorMode": "code",
+          "legendFormat": "handed back to the sender",
+          "refId": "D",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        },
+        {
+          "expr": "sum(rate(telemetry_events_dropped_total[1m]))",
+          "editorMode": "code",
+          "legendFormat": "lost",
+          "refId": "E",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Handed back: the collector could not store them and said so, and the game sends them again. Lost: thrown away while the sender was told they were stored."
+    },
+    {
+      "id": 11,
+      "title": "Game server: RPCs per second, by result",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (rpc_code) (rate(nakama_count{transport=\"api_rpc\"}[1m]))",
+          "editorMode": "code",
+          "legendFormat": "{{rpc_code}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "title": "Runs reported per minute",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (result) (rate(nakama_custom_arena_runs_submitted[1m])) * 60",
+          "editorMode": "code",
+          "legendFormat": "{{result}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 13,
+      "title": "Coins per minute",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 28,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum(rate(nakama_custom_arena_coins_credited[1m])) * 60",
+          "editorMode": "code",
+          "legendFormat": "added",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        },
+        {
+          "expr": "sum(rate(nakama_custom_arena_coins_spent[1m])) * 60",
+          "editorMode": "code",
+          "legendFormat": "spent",
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 14,
+      "title": "Rewards per minute",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "arena-prom"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 28,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "expr": "sum by (reason) (rate(nakama_custom_arena_rewards_granted[1m])) * 60",
+          "editorMode": "code",
+          "legendFormat": "granted: {{reason}}",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        },
+        {
+          "expr": "sum by (reason) (rate(nakama_custom_arena_reward_failures[1m])) * 60",
+          "editorMode": "code",
+          "legendFormat": "failed: {{reason}}",
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "arena-prom"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "A failed reward is not lost: the game sends the run again and the server grants it once."
+    },
+    {
+      "id": 15,
+      "title": "Warnings and errors from the game server and the event collector",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "arena-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "expr": "{service=~\"nakama|event-collector\"} | json | level=~\"warn|error\"",
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "arena-loki"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      }
+    },
+    {
+      "id": 16,
+      "title": "Requests the ingress answered with a server error",
+      "type": "logs",
+      "datasource": {
+        "type": "loki",
+        "uid": "arena-loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "expr": "{service=\"ingress\"} | json | status >= 500",
+          "editorMode": "code",
+          "refId": "A",
+          "datasource": {
+            "type": "loki",
+            "uid": "arena-loki"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "description": "Each line has a request_id. The same id is in the log line of the service that handled the request.",
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true
+      }
+    }
+  ]
+}

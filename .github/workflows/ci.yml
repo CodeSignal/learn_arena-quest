@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: true
+
+      - name: Secret scan
+        run: >
+          docker run --rm -v "${PWD}:/repo:ro"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          detect --source /repo --redact
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.13.0
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format
+        run: pnpm format:check
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Verify game profile
+        run: ./scripts/test-verify-profile.sh
+
+      - name: Install Playwright Chromium
+        run: pnpm exec playwright install --with-deps chromium
+
+      # One stack serves one version of the game at /. The image holds all four,
+      # so switching only restarts the ingress container.
+      - name: Browser tests, every version
+        run: |
+          for version in final blank player playable; do
+            make up PROFILE=game GAME_VERSION="$version"
+            GAME_VERSION="$version" pnpm test:e2e
+          done
+        env:
+          APP_BASE_URL: http://localhost:3000
+
+      - name: Browser tests, analytics profile
+        run: |
+          make down PROFILE=game
+          make up PROFILE=analytics
+          LAB_PROFILE=analytics pnpm test:e2e
+          make verify-dataset PROFILE=analytics
+          make down PROFILE=analytics
+        env:
+          APP_BASE_URL: http://localhost:3000
+
+      - name: Browser tests, game server profile
+        run: |
+          make up PROFILE=backend
+          LAB_PROFILE=backend pnpm test:e2e
+          make down PROFILE=backend
+        env:
+          APP_BASE_URL: http://localhost:3000
+
+      - name: Browser tests, experiments profile
+        run: |
+          make up PROFILE=experiments
+          LAB_PROFILE=experiments pnpm test:e2e
+          make verify-dataset PROFILE=experiments
+          make down PROFILE=experiments
+        env:
+          APP_BASE_URL: http://localhost:3000
+
+      - name: Browser tests, operations profile
+        run: |
+          make up PROFILE=operations
+          LAB_PROFILE=operations pnpm test:e2e
+          make down PROFILE=operations
+        env:
+          APP_BASE_URL: http://localhost:3000
+
+      - name: Browser tests, every live service
+        run: |
+          make up PROFILE=full
+          LAB_PROFILE=full pnpm test:e2e
+          make verify-dataset PROFILE=full
+        env:
+          APP_BASE_URL: http://localhost:3000
+
+      - name: Stop
+        if: always()
+        run: make down PROFILE=full

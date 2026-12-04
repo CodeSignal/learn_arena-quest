@@ -1,0 +1,78 @@
+# On a GitHub release: attaches source archives, one per version of the game,
+# and publishes the container images under the same tag. See docs/releases.md.
+#
+# Download URLs for a tag vX:
+#   .../releases/download/vX/arena-quest-blank.tar.gz
+#   .../releases/download/vX/arena-quest-player.tar.gz
+#   .../releases/download/vX/arena-quest-playable.tar.gz
+#   .../releases/download/vX/arena-quest-final.tar.gz
+
+name: Release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  # The images a sandbox runs beside the workspace, published where anyone can
+  # pull them: ghcr.io/<owner>/<repository>/<service>:<tag>.
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - name: Sign in to the registry
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # Every image the Compose file builds, tagged with the release's tag.
+      # The settings file only satisfies Compose; nothing in it enters an image.
+      - name: Build and publish
+        run: |
+          ./scripts/bootstrap.sh
+          IMAGE_PREFIX="ghcr.io/${GITHUB_REPOSITORY,,}/" IMAGE_TAG="$TAG" \
+            docker compose --env-file .secrets/sandbox.env \
+              -f infrastructure/compose/compose.yml --profile '*' build --push
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+
+  archives:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26.13.0
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint, type check, unit tests
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+
+      - name: Build archives
+        run: node scripts/build-release-archives.js release
+
+      - name: Attach archives to the release
+        run: gh release upload "$TAG" release/*.tar.gz --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}

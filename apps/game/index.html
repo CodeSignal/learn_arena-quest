@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Arena Quest</title>
+    <!-- CodeSignal bespoke design system, vendored by scripts/vendor-design-system.js -->
+    <link rel="stylesheet" href="/design-system/colors/colors.css" />
+    <link rel="stylesheet" href="/design-system/spacing/spacing.css" />
+    <link rel="stylesheet" href="/design-system/typography/typography.css" />
+    <link rel="stylesheet" href="/design-system/components/button/button.css" />
+    <link rel="stylesheet" href="/design-system/components/boxes/boxes.css" />
+    <link rel="stylesheet" href="/design-system/components/input/input.css" />
+    <link rel="stylesheet" href="/design-system/components/tags/tags.css" />
+    <link rel="stylesheet" href="/design-system/_force-dark.css" />
+    <link rel="stylesheet" href="/game/game.css" />
+  </head>
+  <body>
+    <div id="app">
+      <div id="game-stage">
+        <canvas id="game-canvas" tabindex="0" aria-label="Arena Quest playfield"></canvas>
+        <div id="vignette" aria-hidden="true"></div>
+        <div id="hurt-flash" data-testid="hurt-flash" aria-hidden="true"></div>
+
+        <div id="hud" data-testid="hud" hidden>
+          <div class="hud-card">
+            <div class="vital">
+              <span class="label-medium hp"><span data-icon="heart"></span>HP</span>
+              <div class="bar">
+                <i id="hud-health-bar"></i><b id="hud-health" data-testid="hud-health">100</b>
+              </div>
+            </div>
+            <div class="vital">
+              <span class="label-medium">Lv <span id="hud-level">1</span></span>
+              <div class="bar xp"><i id="hud-xp-bar"></i><b id="hud-xp">0</b></div>
+            </div>
+            <div class="vital">
+              <span class="label-medium dash"><span data-icon="bolt"></span>Dash</span>
+              <div class="bar dash"><i id="hud-dash-bar"></i></div>
+              <kbd>Space</kbd>
+            </div>
+            <div id="hud-loadout" class="loadout" data-testid="hud-loadout"></div>
+          </div>
+          <div class="hud-center" id="hud-center">
+            <div class="timer"><span id="hud-time" data-testid="hud-time">0:00</span></div>
+            <div class="label-small" id="hud-phase" data-testid="hud-phase">Wave 1</div>
+            <span class="label-small" id="hud-arena" data-testid="hud-arena"></span>
+          </div>
+          <div class="hud-right">
+            <span class="label-small">Score</span>
+            <span class="score" id="hud-score">0</span>
+            <span id="hud-combo-wrap" class="tag warning" hidden
+              >Combo&nbsp;<span id="hud-combo">x1.0</span></span
+            >
+            <span class="coins"><span data-icon="coin"></span><span id="hud-coins">0</span></span>
+            <div class="hud-buttons">
+              <button
+                type="button"
+                id="hud-pause"
+                class="button button-tertiary button-xsmall"
+                data-testid="hud-pause"
+              >
+                Pause
+              </button>
+              <button
+                type="button"
+                id="hud-sound"
+                class="button button-tertiary button-xsmall"
+                data-testid="hud-sound"
+              >
+                Sound: off
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="screen-title" class="overlay" data-testid="screen-title">
+          <form id="title-form" class="panel wide" tabindex="-1">
+            <h1 class="heading-large">Arena Quest</h1>
+            <p class="body-large muted">
+              The waves never stop. Survive as long as you can; the surge begins at 2:30.
+            </p>
+            <div class="hub">
+              <section>
+                <label for="alias-input" class="label-medium">Alias</label>
+                <input
+                  id="alias-input"
+                  class="input"
+                  type="text"
+                  name="alias"
+                  maxlength="24"
+                  autocomplete="nickname"
+                  value="Hunter"
+                />
+                <div class="chips">
+                  <div class="box non-interactive chip gold">
+                    <span class="label-small">Coins</span>
+                    <span class="value"
+                      ><span data-icon="coin"></span
+                      ><span id="hub-coins" data-testid="hub-coins">0</span></span
+                    >
+                  </div>
+                  <div class="box non-interactive chip">
+                    <span class="label-small">Best</span>
+                    <span class="value" id="hub-best">0</span>
+                  </div>
+                  <div class="box non-interactive chip">
+                    <span class="label-small">Runs</span>
+                    <span class="value" id="hub-runs">0</span>
+                  </div>
+                </div>
+                <div
+                  id="hub-status"
+                  class="status body-xsmall"
+                  data-testid="hub-status"
+                  aria-label="Live services"
+                ></div>
+                <p
+                  id="hub-message"
+                  class="body-xsmall hub-message"
+                  data-testid="hub-message"
+                  role="status"
+                  hidden
+                ></p>
+                <button type="submit" id="start-button" class="button button-primary button-large">
+                  Start run
+                </button>
+                <ul class="controls">
+                  <li><kbd>WASD</kbd> Move (arrow keys also work)</li>
+                  <li><kbd>Mouse</kbd> Aim. Bullets fire on their own</li>
+                  <li><kbd>Space</kbd> Dash through danger</li>
+                  <li><kbd>P</kbd> Pause</li>
+                </ul>
+                <div class="row start">
+                  <button
+                    type="button"
+                    id="title-sound"
+                    class="button button-tertiary button-xsmall"
+                    data-testid="title-sound"
+                  >
+                    Sound: on
+                  </button>
+                  <button
+                    type="button"
+                    id="hub-daily"
+                    class="button button-tertiary button-xsmall"
+                    data-testid="hub-daily"
+                    hidden
+                  >
+                    Claim daily reward
+                  </button>
+                </div>
+              </section>
+              <section>
+                <h3 class="label-medium"><span data-icon="shield"></span>Armory</h3>
+                <p class="body-xsmall muted">Weapons and upgrades are permanent.</p>
+                <div id="hub-shop" class="shop" data-testid="hub-shop"></div>
+              </section>
+              <section>
+                <div id="hub-events-block" data-testid="hub-events-block" hidden>
+                  <h3 class="label-medium"><span data-icon="flame"></span>Events</h3>
+                  <ul id="hub-events" class="events" data-testid="hub-events"></ul>
+                </div>
+                <h3 class="label-medium"><span data-icon="trophy"></span>Leaderboard</h3>
+                <p class="body-xsmall muted">Rivals are simulated players.</p>
+                <ol id="hub-board" class="board" data-testid="hub-board"></ol>
+              </section>
+            </div>
+          </form>
+        </div>
+
+        <div id="screen-pause" class="overlay" hidden>
+          <div class="panel center" tabindex="-1">
+            <h2 class="heading-medium">Paused</h2>
+            <p class="muted">Press Enter to resume.</p>
+            <button type="button" id="resume-button" class="button button-primary">
+              Resume (Enter)
+            </button>
+          </div>
+        </div>
+
+        <div id="screen-upgrade" class="overlay" hidden>
+          <div class="panel mid center" tabindex="-1">
+            <h2 class="heading-medium">Level up</h2>
+            <p class="muted">Choose one upgrade. Press 1, 2, or 3, or click a card.</p>
+            <div id="upgrade-choices" class="cards" data-testid="upgrade-choices"></div>
+          </div>
+        </div>
+
+        <div id="screen-results" class="overlay" hidden data-testid="screen-results">
+          <div class="panel mid center" tabindex="-1">
+            <h2 id="results-outcome" class="heading-large" data-testid="results-outcome">
+              Arena cleared
+            </h2>
+            <span id="results-best" class="tag success" hidden>New personal best</span>
+            <p
+              id="results-server"
+              class="body-xsmall muted"
+              data-testid="results-server"
+              hidden
+            ></p>
+            <ul
+              id="results-rewards"
+              class="rewards body-xsmall"
+              data-testid="results-rewards"
+              hidden
+            ></ul>
+            <div class="tiles">
+              <div class="box non-interactive tile">
+                <span data-icon="star"></span><span class="value" id="results-score">0</span
+                ><span class="label-small">Score</span>
+              </div>
+              <div class="box non-interactive tile">
+                <span data-icon="target"></span><span class="value" id="results-kills">0</span
+                ><span class="label-small">Kills</span>
+              </div>
+              <div class="box non-interactive tile gold">
+                <span data-icon="coin"></span><span class="value" id="results-coins">0</span
+                ><span class="label-small">Coins</span>
+              </div>
+              <div class="box non-interactive tile">
+                <span data-icon="flame"></span><span class="value" id="results-combo">0</span
+                ><span class="label-small">Best combo</span>
+              </div>
+              <div class="box non-interactive tile">
+                <span data-icon="clock"></span><span class="value" id="results-time">0s</span
+                ><span class="label-small">Time</span>
+              </div>
+            </div>
+            <div class="split">
+              <div>
+                <h3 class="label-medium">This run</h3>
+                <p>Arena <strong id="results-arena">Pillars</strong></p>
+                <p id="results-kills-by-type">Chaser 0 · Swarm 0 · Brute 0 · Elite 0</p>
+                <p>Upgrades <strong id="results-upgrades">None</strong></p>
+                <p id="results-bonus-row">Speed bonus <strong id="results-bonus">0</strong></p>
+              </div>
+              <div>
+                <h3 class="label-medium"><span data-icon="trophy"></span>Leaderboard</h3>
+                <ol id="results-board" class="board" data-testid="results-board"></ol>
+              </div>
+            </div>
+            <div class="row">
+              <button type="button" id="restart-button" class="button button-primary">
+                Play again (Enter)
+              </button>
+              <button type="button" id="base-button" class="button button-tertiary">
+                Back to base (B)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

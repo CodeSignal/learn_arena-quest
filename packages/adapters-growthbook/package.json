@@ -1,0 +1,16 @@
+{
+  "name": "@arena-quest/adapters-growthbook",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@arena-quest/contracts": "workspace:*",
+    "@growthbook/growthbook": "2.0.0"
+  }
+}

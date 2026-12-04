@@ -1,0 +1,10 @@
+/*
+ * Added to the Nakama Console's page by the proxy (snippets/nakama-console.conf).
+ *
+ * On a wide window the console's sign-in page shows a news panel that loads a
+ * feed from heroiclabs.com. A sandbox makes no calls outside its own address,
+ * so the panel could only ever say that the feed failed. It is hidden.
+ */
+#app > .min-h-screen > .from-primary-900.to-primary-950 {
+  display: none !important;
+}

@@ -1,0 +1,337 @@
+{
+  "uid": "arena-players",
+  "title": "Arena Quest players",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "timezone": "utc",
+  "time": {
+    "from": "2026-11-01T00:00:00.000Z",
+    "to": "2026-12-01T00:00:00.000Z"
+  },
+  "tags": ["arena-quest"],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Players",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(DISTINCT player_id) AS players FROM gameplay_events WHERE $__timeFilter(occurred_at)",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "description": "Players with at least one event in the period.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Rounds",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS rounds FROM sessions WHERE $__timeFilter(started_at)",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "description": "Rounds started in the period.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "title": "Day-1 retention (%)",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH firsts AS (SELECT player_id, min((occurred_at AT TIME ZONE 'UTC')::date) AS first_day FROM gameplay_events GROUP BY 1),\n     active AS (SELECT DISTINCT player_id, (occurred_at AT TIME ZONE 'UTC')::date AS day FROM gameplay_events),\n     bounds AS (SELECT max((occurred_at AT TIME ZONE 'UTC')::date) AS last_day FROM gameplay_events WHERE $__timeFilter(occurred_at))\nSELECT round(100.0 * count(a.player_id) / nullif(count(*), 0), 1) AS \"day 1\"\nFROM firsts f CROSS JOIN bounds b\nLEFT JOIN active a ON a.player_id = f.player_id AND a.day = f.first_day + 1\nWHERE $__timeFilter(f.first_day) AND f.first_day + 1 <= b.last_day",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "description": "Of the players who first played in the period, the share who played again the next day. Players whose next day is not in the data yet are left out.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "title": "Median round length (s)",
+      "type": "stat",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT round(percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_seconds)::numeric, 1) AS seconds FROM sessions WHERE $__timeFilter(started_at) AND duration_seconds IS NOT NULL",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "description": "Finished rounds only. An abandoned round has no length.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "title": "Daily active and new players",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT d.day::timestamptz AS time, d.active AS \"active players\", coalesce(n.new_players, 0) AS \"new players\"\nFROM (SELECT (occurred_at AT TIME ZONE 'UTC')::date AS day, count(DISTINCT player_id) AS active FROM gameplay_events WHERE $__timeFilter(occurred_at) GROUP BY 1) d\nLEFT JOIN (SELECT (first_seen_at AT TIME ZONE 'UTC')::date AS day, count(*) AS new_players FROM players GROUP BY 1) n USING (day)\nORDER BY 1",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "lineWidth": 1
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "title": "Rounds per day by outcome",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('day', started_at AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' AS time, outcome AS metric, count(*) AS rounds\nFROM sessions WHERE $__timeFilter(started_at) GROUP BY 1, 2 ORDER BY 1",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "lineWidth": 1,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "title": "Retention by the week players started",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 10,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH firsts AS (SELECT player_id, min((occurred_at AT TIME ZONE 'UTC')::date) AS first_day FROM gameplay_events GROUP BY 1),\n     active AS (SELECT DISTINCT player_id, (occurred_at AT TIME ZONE 'UTC')::date AS day FROM gameplay_events),\n     bounds AS (SELECT max((occurred_at AT TIME ZONE 'UTC')::date) AS last_day FROM gameplay_events WHERE $__timeFilter(occurred_at))\nSELECT to_char(date_trunc('week', f.first_day), 'YYYY-MM-DD') AS \"week starting\",\n       count(*) AS players,\n       round(100.0 * count(d1.player_id) FILTER (WHERE f.first_day + 1 <= b.last_day)\n             / nullif(count(*) FILTER (WHERE f.first_day + 1 <= b.last_day), 0), 1) AS \"day 1 %\",\n       round(100.0 * count(d7.player_id) FILTER (WHERE f.first_day + 7 <= b.last_day)\n             / nullif(count(*) FILTER (WHERE f.first_day + 7 <= b.last_day), 0), 1) AS \"day 7 %\"\nFROM firsts f CROSS JOIN bounds b\nLEFT JOIN active d1 ON d1.player_id = f.player_id AND d1.day = f.first_day + 1\nLEFT JOIN active d7 ON d7.player_id = f.player_id AND d7.day = f.first_day + 7\nWHERE $__timeFilter(f.first_day)\nGROUP BY 1 ORDER BY 1",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "description": "Empty cells mean that day falls outside the period shown for everyone in the group."
+    },
+    {
+      "id": 8,
+      "title": "A/B test groups",
+      "type": "table",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 10,
+        "y": 12,
+        "w": 14,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH firsts AS (SELECT player_id, min((occurred_at AT TIME ZONE 'UTC')::date) AS first_day FROM gameplay_events GROUP BY 1),\n     active AS (SELECT DISTINCT player_id, (occurred_at AT TIME ZONE 'UTC')::date AS day FROM gameplay_events),\n     bounds AS (SELECT max((occurred_at AT TIME ZONE 'UTC')::date) AS last_day FROM gameplay_events WHERE $__timeFilter(occurred_at)),\n     rounds AS (SELECT player_id, count(*) AS rounds, sum(coins) AS coins,\n                       count(*) FILTER (WHERE outcome <> 'abandoned') AS finished\n                FROM sessions GROUP BY 1)\nSELECT e.experiment_id AS test, e.variant AS \"group\", count(*) AS players,\n       sum(r.rounds) AS rounds,\n       round(sum(r.coins) / nullif(sum(r.finished), 0), 0) AS \"coins per round\",\n       round(100.0 * count(d7.player_id) FILTER (WHERE f.first_day + 7 <= b.last_day)\n             / nullif(count(*) FILTER (WHERE f.first_day + 7 <= b.last_day), 0), 1) AS \"day 7 %\"\nFROM experiment_exposures e\nJOIN firsts f USING (player_id) CROSS JOIN bounds b\nLEFT JOIN rounds r USING (player_id)\nLEFT JOIN active d7 ON d7.player_id = f.player_id AND d7.day = f.first_day + 7\nWHERE $__timeFilter(e.first_exposed_at)\nGROUP BY 1, 2 ORDER BY 1, 2",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "description": "Group 0 is the control. Coins per round counts finished rounds only. Day 7 counts only players whose seventh day falls inside the period shown."
+    },
+    {
+      "id": 9,
+      "title": "Coins earned and spent per day",
+      "type": "timeseries",
+      "datasource": {
+        "type": "postgres",
+        "uid": "arena-pg"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "SELECT (occurred_at AT TIME ZONE 'UTC')::date::timestamptz AS time,\n       sum(event_number(properties, 'coins')) FILTER (WHERE event_type = 'session_ended') AS earned,\n       sum(event_number(properties, 'cost')) FILTER (WHERE event_type = 'upgrade_purchased') AS spent\nFROM gameplay_events\nWHERE $__timeFilter(occurred_at) AND event_type IN ('session_ended', 'upgrade_purchased')\nGROUP BY 1 ORDER BY 1",
+          "datasource": {
+            "type": "postgres",
+            "uid": "arena-pg"
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 60,
+            "lineWidth": 1
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

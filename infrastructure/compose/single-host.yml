@@ -1,0 +1,83 @@
+# Everything on one host.
+#
+# Some places run every container on one shared network: each service is
+# reached at 127.0.0.1 on its own port, and only port 3000 is open to the
+# outside. This file makes Docker Compose do the same, to prove that the
+# images work that way (docs/single-host.md):
+#
+#   make up PROFILE=full TOPOLOGY=single-host
+#
+# One small container owns the network and publishes port 3000. Every service
+# joins it, so none has a name the others could look up.
+#
+# Such places often start their containers all at once. So here nothing waits
+# for anything else either: each service has to wait for what it needs by itself.
+
+services:
+  shared-host:
+    profiles: ['game', 'backend', 'analytics', 'experiments', 'operations', 'full']
+    image: nginx:1.30.6-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311
+    command: ['sleep', 'infinity']
+    stop_grace_period: 1s
+    ports:
+      - '3000:3000'
+
+  workspace-api:
+    network_mode: service:shared-host
+    expose: !reset []
+
+  ingress:
+    network_mode: service:shared-host
+    ports: !reset []
+    depends_on: !reset {}
+
+  postgres:
+    network_mode: service:shared-host
+    expose: !reset []
+
+  nakama:
+    network_mode: service:shared-host
+    expose: !reset []
+    depends_on: !reset {}
+
+  event-collector:
+    network_mode: service:shared-host
+    expose: !reset []
+    depends_on: !reset {}
+
+  dataset:
+    network_mode: service:shared-host
+    expose: !reset []
+    depends_on: !reset {}
+
+  grafana:
+    network_mode: service:shared-host
+    expose: !reset []
+    depends_on: !reset {}
+
+  mongo:
+    network_mode: service:shared-host
+    expose: !reset []
+
+  growthbook:
+    network_mode: service:shared-host
+    expose: !reset []
+    depends_on: !reset {}
+
+  growthbook-setup:
+    network_mode: service:shared-host
+    expose: !reset []
+    depends_on: !reset {}
+
+  prometheus:
+    network_mode: service:shared-host
+    expose: !reset []
+
+  loki:
+    network_mode: service:shared-host
+    expose: !reset []
+
+  log-shipper:
+    network_mode: service:shared-host
+    expose: !reset []
+    depends_on: !reset {}

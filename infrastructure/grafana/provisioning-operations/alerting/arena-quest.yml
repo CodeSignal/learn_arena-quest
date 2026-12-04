@@ -1,0 +1,333 @@
+apiVersion: 1
+
+# Alerts over the services' metrics. They show in Grafana under Alerting; no
+# contact point is set up, so nothing is ever sent anywhere.
+#
+# Each is checked every 10 seconds and fires after 20 seconds of being true,
+# so a fault switched on with `make fault` shows up within about a minute.
+groups:
+  - orgId: 1
+    name: arena-quest-services
+    folder: Arena Quest
+    interval: 10s
+    rules:
+      - uid: arena-game-server-down
+        title: Game server is down
+        condition: C
+        for: 20s
+        noDataState: Alerting
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus cannot read the game server. Players cannot sign in, save, or be ranked.
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: arena-prom
+            model:
+              refId: A
+              expr: 'up{job="nakama"}'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: lt
+                    params:
+                      - 1
+      - uid: arena-collector-down
+        title: Event collector is down
+        condition: C
+        for: 20s
+        noDataState: Alerting
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus cannot read the event collector. The game keeps its events and sends them when it is back.
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: arena-prom
+            model:
+              refId: A
+              expr: 'up{job="event-collector"}'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: lt
+                    params:
+                      - 1
+      - uid: arena-collector-errors
+        title: Event collector is failing
+        condition: C
+        for: 20s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 5% of event batches are answered with a server error.
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: arena-prom
+            model:
+              refId: A
+              expr: 'sum(rate(http_requests_total{service="event-collector",route="/events",status_class="5xx"}[1m])) / sum(rate(http_requests_total{service="event-collector",route="/events"}[1m]))'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.05
+      - uid: arena-collector-slow
+        title: Event collector is slow
+        condition: C
+        for: 20s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: The slowest 5% of event batches take more than half a second.
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: arena-prom
+            model:
+              refId: A
+              expr: 'histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{service="event-collector",route="/events"}[1m])))'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.5
+      - uid: arena-events-lost
+        title: Gameplay events are being lost
+        condition: C
+        for: 20s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: critical
+        annotations:
+          summary: The event collector is throwing events away while telling the game they were stored.
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: arena-prom
+            model:
+              refId: A
+              expr: 'sum(rate(telemetry_events_dropped_total[1m]))'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+      - uid: arena-rpc-errors
+        title: Game server RPCs are failing
+        condition: C
+        for: 20s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 5% of calls to the server module fail.
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: arena-prom
+            model:
+              refId: A
+              expr: 'sum(rate(nakama_count{transport="api_rpc",rpc_code!="OK"}[1m])) / sum(rate(nakama_count{transport="api_rpc"}[1m]))'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.05
+      - uid: arena-rpc-slow
+        title: Game server RPCs are slow
+        condition: C
+        for: 20s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: The slowest 5% of calls to some RPC take more than half a second.
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: arena-prom
+            model:
+              refId: A
+              expr: 'max(nakama_latency{transport="api_rpc",quantile="0.95"})'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.5
+      - uid: arena-rewards-failing
+        title: Coins and rewards are not being saved
+        condition: C
+        for: 20s
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: The game server could not save coins or a reward. Runs are still recorded, and the coins arrive when the game sends the run again.
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: arena-prom
+            model:
+              refId: A
+              expr: 'sum(rate(nakama_custom_arena_reward_failures[1m]))'
+              instant: true
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0

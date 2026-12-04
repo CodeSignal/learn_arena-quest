@@ -1,0 +1,19 @@
+# Prometheus reads each service's numbers every five seconds. Both services
+# are on the sandbox's own network; nothing here is reachable from outside it.
+#
+# A template: start.sh fills in each @NAME@ with where that service is.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Nakama's own metrics, plus the counters the server module adds (arena_*).
+  - job_name: nakama
+    metrics_path: /
+    static_configs:
+      - targets: ['@NAKAMA@:9100']
+
+  # The event collector's admin listener.
+  - job_name: event-collector
+    static_configs:
+      - targets: ['@EVENT_COLLECTOR@:9101']

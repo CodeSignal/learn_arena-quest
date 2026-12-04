@@ -1,0 +1,10 @@
+ingress
+workspace-api
+postgres
+nakama
+event-collector
+dataset
+grafana
+prometheus
+loki
+log-shipper
