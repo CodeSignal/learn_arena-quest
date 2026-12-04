@@ -37,6 +37,14 @@
         margin: 0;
         color: var(--Colors-Text-Body-Strong);
       }
+      /* Until a tool is running, the game has the whole page. */
+      .game-alone > .split-panel-divider,
+      .game-alone > .split-panel-right {
+        display: none;
+      }
+      .game-alone > .split-panel-left {
+        flex: 1 1 100% !important;
+      }
       #tools {
         display: flex;
         flex-wrap: wrap;
