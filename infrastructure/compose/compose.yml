@@ -17,8 +17,8 @@ name: arena-quest
 # of them share one host (see single-host.yml and docs/single-host.md). Nothing
 # is shared between containers but the network: no volumes.
 #
-# Each image is built here and also published. IMAGE_PREFIX and IMAGE_TAG pick
-# which published ones `make up PULL=1` fetches instead of building.
+# Each image is built here. IMAGE_PREFIX and IMAGE_TAG name them, so that
+# `make up PULL=1` can fetch them from a registry of your own instead.
 
 services:
   workspace-api:

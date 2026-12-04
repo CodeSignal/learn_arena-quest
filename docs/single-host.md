@@ -18,7 +18,7 @@ Use the first where a sandbox is a workspace that can run programs but cannot bu
 - **Nothing shared but the network.** No volumes. Logs travel over UDP; the game's flag key is asked for over HTTP.
 - **Any start order.** Each service waits for what it needs. The game server retries the database, the dataset loader waits for the collector's tables, and the GrowthBook and Grafana setups wait for their tools.
 - **Settings only.** No container needs a start command or a file put into it. Whatever a tool needs beyond its environment is given to it over its own API after it starts.
-- **Public images.** Every image is either a vendor's own or published from this repository by a release.
+- **Vendors' images where they will do.** PostgreSQL, Grafana, MongoDB, and GrowthBook are their makers' own. The images built from this repository are not published anywhere; see [releases.md](releases.md) for keeping them in a registry of your own.
 
 ## Ports
 
@@ -68,17 +68,17 @@ PROFILE=analytics node start.mjs
 
 The containers beside the workspace, and everything each is given:
 
-| Image                                  | Settings                                                                                                                                                   |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `postgres:16.15-alpine`                | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`                                                                                                        |
-| `grafana/grafana:13.3.0`               | `GF_SERVER_HTTP_PORT=3001`, `GF_SERVER_ROOT_URL`, `GF_SECURITY_ADMIN_USER`, `GF_SECURITY_ADMIN_PASSWORD`, and the other `GF_...` lines in the Compose file |
-| `mongo:7.0.19`                         | `MONGO_INITDB_ROOT_USERNAME`, `MONGO_INITDB_ROOT_PASSWORD`                                                                                                 |
-| `growthbook/growthbook:5.2.0`          | `PORT=3200`, `BACKEND_PORT=3210`, `APP_ORIGIN`, `API_HOST`, `MONGODB_URI`, `JWT_SECRET`, `ENCRYPTION_KEY`, `NODE_ENV=production`, `DISABLE_TELEMETRY=true` |
-| `prometheus` (published by a release)  | `SINGLE_HOST=127.0.0.1`                                                                                                                                    |
-| `loki` (published by a release)        | none                                                                                                                                                       |
-| `log-shipper` (published by a release) | `LOKI_HOST=127.0.0.1`                                                                                                                                      |
+| Image                                      | Settings                                                                                                                                                   |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgres:16.15-alpine`                    | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`                                                                                                        |
+| `grafana/grafana:13.3.0`                   | `GF_SERVER_HTTP_PORT=3001`, `GF_SERVER_ROOT_URL`, `GF_SECURITY_ADMIN_USER`, `GF_SECURITY_ADMIN_PASSWORD`, and the other `GF_...` lines in the Compose file |
+| `mongo:7.0.19`                             | `MONGO_INITDB_ROOT_USERNAME`, `MONGO_INITDB_ROOT_PASSWORD`                                                                                                 |
+| `growthbook/growthbook:5.2.0`              | `PORT=3200`, `BACKEND_PORT=3210`, `APP_ORIGIN`, `API_HOST`, `MONGODB_URI`, `JWT_SECRET`, `ENCRYPTION_KEY`, `NODE_ENV=production`, `DISABLE_TELEMETRY=true` |
+| `prometheus` (built from this repository)  | `SINGLE_HOST=127.0.0.1`                                                                                                                                    |
+| `loki` (built from this repository)        | none                                                                                                                                                       |
+| `log-shipper` (built from this repository) | `LOKI_HOST=127.0.0.1`                                                                                                                                      |
 
-The first four are the vendors' own images. Prometheus, Loki, and the log shipper each read a configuration file and have no setting that could replace it, so those three are published from this repository with the file inside. Only the `operations` and `full` profiles use them.
+The first four are the vendors' own images. Prometheus, Loki, and the log shipper each read a configuration file and have no setting that could replace it, so those three are built from this repository with the file inside. They are not published: a place that can only run public images has to be given them from a registry of its own, or do without the `operations` and `full` profiles. The other four profiles need no image of ours.
 
 The workspace itself is given the sandbox's settings: every name `scripts/bootstrap.sh` writes into `.secrets/sandbox.env`, with the same values the containers were given, plus `PROFILE` and whichever of `GAME_VERSION`, `GAME_UPSTREAM`, `AUTO_SIGN_IN`, and `FRAME_ANCESTORS` apply. They can be in the environment, or in a file of `KEY=value` lines named by `ENV_FILE`. `infrastructure/compose/workspace.yml` is the reference for every value.
 
@@ -86,7 +86,7 @@ The controls that `make` offers come with the archive as `./sandbox.sh`: `clock`
 
 ## Every service in a container of its own
 
-A release publishes these to `ghcr.io/<owner>/<repository>/<name>:<tag>` (see [releases.md](releases.md)). The other four are the vendors' own.
+The first ten are built from this repository (`make images`; see [releases.md](releases.md)). The other four are the vendors' own.
 
 | Image                         | What it is                                                        | Needs                               |
 | ----------------------------- | ----------------------------------------------------------------- | ----------------------------------- |

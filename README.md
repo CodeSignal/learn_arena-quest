@@ -85,7 +85,7 @@ make state PROFILE=backend                                   # the game server's
 
 In the `operations` and `full` profiles Grafana also has an "Arena Quest services" dashboard over Prometheus and Loki, and eight alerts. Switch a fault on, run some load, and the matching alert fires within about a minute. See [docs/operations.md](docs/operations.md).
 
-A release also publishes every image and one archive with every program of ours already built. The same sandbox runs where all containers share one host, and where our programs run in a single workspace with only the tools as containers beside it: see [docs/single-host.md](docs/single-host.md).
+A release also carries one archive with every program of ours already built. The same sandbox runs where all containers share one host, and where our programs run in a single workspace with only the tools as containers beside it: see [docs/single-host.md](docs/single-host.md).
 
 `./scripts/verify-profile.sh <profile>` asserts that Compose starts only the services that profile lists, and that only port 3000 is published. The `full` profile needs up to 2.9 GiB of memory, most of it GrowthBook; `operations` needs about 0.9 GiB and `game` about 30 MiB. `make down` stops whatever is running, whichever profile started it.
 

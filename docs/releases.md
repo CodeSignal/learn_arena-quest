@@ -1,6 +1,6 @@
 # Releases
 
-A GitHub release carries one source archive per version of the game, so a sandbox can download exactly the version it needs at a pinned tag instead of cloning the repository. It also carries the sandbox's own programs, already built, as one archive, and the container images.
+A GitHub release carries one source archive per version of the game, so a sandbox can download exactly the version it needs at a pinned tag instead of cloning the repository. It also carries the sandbox's own programs, already built, as one archive.
 
 ## What a release contains
 
@@ -18,34 +18,20 @@ The workspace archive needs neither Docker nor an install: `PROFILE=<name> node 
 
 ## Images
 
-The same release publishes every container image the Compose file builds, tagged with the release's tag:
+A release publishes no container images. The tools a sandbox needs beside a workspace (PostgreSQL, Grafana, MongoDB, GrowthBook) are their makers' own images. The images this repository does build, for Docker Compose and for Prometheus, Loki, and the log shipper, are built where they are used, by `make up`.
 
-```text
-ghcr.io/<owner>/<repository>/ingress:v1
-ghcr.io/<owner>/<repository>/workspace-api:v1
-ghcr.io/<owner>/<repository>/nakama:v1
-ghcr.io/<owner>/<repository>/event-collector:v1
-ghcr.io/<owner>/<repository>/simulator:v1
-ghcr.io/<owner>/<repository>/grafana-setup:v1
-ghcr.io/<owner>/<repository>/growthbook-setup:v1
-ghcr.io/<owner>/<repository>/prometheus:v1
-ghcr.io/<owner>/<repository>/loki:v1
-ghcr.io/<owner>/<repository>/log-shipper:v1
-```
-
-A sandbox that cannot build images runs these, with PostgreSQL, Grafana, MongoDB, and GrowthBook from their own publishers. One that runs our programs from the workspace archive needs only `prometheus`, `loki`, and `log-shipper` from this list, and only for the `operations` and `full` profiles. [single-host.md](single-host.md) lists what each needs. To run a release's images locally instead of building:
+To keep them in a registry of your own, build them under its names, push them, and start from them instead of building:
 
 ```bash
-make up PROFILE=full PULL=1 IMAGE_PREFIX=ghcr.io/<owner>/<repository>/ IMAGE_TAG=v1
+make images IMAGE_PREFIX=registry.example.com/arena-quest/ IMAGE_TAG=v1
+make up PROFILE=full PULL=1 IMAGE_PREFIX=registry.example.com/arena-quest/ IMAGE_TAG=v1
 ```
-
-The images are built for `linux/amd64`. A registry makes a new package private until someone makes it public; after the first release, check each of the ten.
 
 ## Cutting a release
 
 1. Merge to `main` with CI green.
 2. Publish a GitHub release with a new tag, for example `v1`.
-3. `.github/workflows/release.yml` runs lint, type check, and unit tests, builds the five archives and attaches them to the release, and builds and publishes the images.
+3. `.github/workflows/release.yml` runs lint, type check, and unit tests, builds the five archives, and attaches them to the release.
 
 For each of the first three versions the workflow installs it from its own lockfile outside the workspace, runs `pnpm check`, and builds it before packing. A version that does not stand on its own fails the release.
 

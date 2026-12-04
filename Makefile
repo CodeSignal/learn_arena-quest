@@ -32,13 +32,14 @@ export SINGLE_HOST
 COMPOSE_FILE := infrastructure/compose/workspace.yml
 export PROFILE
 endif
-# Which published images `make up PULL=1` fetches instead of building.
+# What the images are called. With a registry of your own in IMAGE_PREFIX,
+# `make up PULL=1` fetches them from it instead of building.
 IMAGE_PREFIX ?= arena-quest/
 IMAGE_TAG ?= dev
 export IMAGE_PREFIX IMAGE_TAG
 COMPOSE_ALL := docker compose --env-file .secrets/sandbox.env -f $(COMPOSE_FILE) $(TOPOLOGY_FILES)
 COMPOSE := $(COMPOSE_ALL) --profile $(PROFILE)
-# One-off commands build their image first, unless published ones are in use.
+# One-off commands build their image first, unless fetched ones are in use.
 RUN_BUILD := $(if $(PULL),,--build)
 
 # Settings for `make simulate`. The defaults are the baseline dataset.
@@ -51,7 +52,7 @@ SEED ?= 42
 bootstrap:
 	@./scripts/bootstrap.sh
 
-# PULL=1 uses published images (IMAGE_PREFIX, IMAGE_TAG) and builds nothing.
+# PULL=1 fetches the images (IMAGE_PREFIX, IMAGE_TAG) and builds nothing.
 up: bootstrap
 	$(COMPOSE) up -d $(if $(PULL),--no-build --pull always,--build)
 	@$(MAKE) health
@@ -156,8 +157,7 @@ SEED_PLAYERS ?= 20
 seed: bootstrap
 	$(SIMULATOR) seed --url $(FRONT_DOOR) --players $(SEED_PLAYERS) --seed $(SEED)
 
-# Builds every image under the names it would be published with, and pushes
-# nothing. A release does the same and then pushes (.github/workflows/release.yml).
+# Builds every image under the names given, and pushes nothing.
 #   make images IMAGE_PREFIX=ghcr.io/owner/repository/ IMAGE_TAG=v1
 images: bootstrap
 	$(COMPOSE_ALL) --profile '*' build
