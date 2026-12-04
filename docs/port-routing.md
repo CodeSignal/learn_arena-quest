@@ -1,6 +1,6 @@
 # Port routing
 
-Only NGINX publishes `0.0.0.0:3000`. Every other process is internal. Every profile serves everything through this ingress. The table below started as spike results; `infrastructure/nginx/nginx.conf` is what runs, and `docs/architecture.md` explains how the workspace page shares the root between the admin tools.
+Only the front door publishes `0.0.0.0:3000`. Every other process is internal. Every profile serves everything through it. The front door is the NGINX ingress, or, where our programs run in one workspace, `apps/front-door`: the same rules as a Node program (`src/routes.ts`). A change to the routing goes in both, and the same browser tests run against both. The table below started as spike results; `infrastructure/nginx/nginx.conf` is what runs, and `docs/architecture.md` explains how the workspace page shares the root between the admin tools.
 
 ## Shared ingress rules
 

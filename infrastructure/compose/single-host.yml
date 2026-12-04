@@ -53,6 +53,9 @@ services:
   grafana:
     network_mode: service:shared-host
     expose: !reset []
+
+  grafana-setup:
+    network_mode: service:shared-host
     depends_on: !reset {}
 
   mongo:

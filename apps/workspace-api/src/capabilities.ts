@@ -1,3 +1,6 @@
+import { Resolver } from 'node:dns/promises';
+import { isIP } from 'node:net';
+
 /**
  * The optional services a sandbox may be running. Each is probed over the
  * internal network; one that is not running simply does not resolve.
@@ -83,9 +86,50 @@ export type Probe = (url: string) => Promise<boolean>;
 
 const PROBE_TIMEOUT_MS = 800;
 
+const LOOKUP_TIMEOUT_MS = 400;
+
+/**
+ * The address a service's name stands for, or null when nothing has that name.
+ *
+ * Asked of the name server directly, with a short limit. The system's own
+ * lookup runs on a small pool of threads and, on some hosts, takes seconds to
+ * give up on a name that does not exist. Lookups for the services a profile
+ * leaves out would then hold up the ones for services that are running, and
+ * those would be reported as missing.
+ */
+export async function addressOf(host: string): Promise<string | null> {
+  if (isIP(host) !== 0 || host === 'localhost') {
+    return host;
+  }
+  const resolver = new Resolver({ timeout: LOOKUP_TIMEOUT_MS, tries: 1 });
+  let limit: NodeJS.Timeout | undefined;
+  try {
+    const [first] = await Promise.race([
+      resolver.resolve4(host),
+      new Promise<never>((_, reject) => {
+        limit = setTimeout(() => {
+          reject(new Error('lookup took too long'));
+        }, LOOKUP_TIMEOUT_MS);
+      }),
+    ]);
+    return first ?? null;
+  } catch {
+    resolver.cancel();
+    return null;
+  } finally {
+    clearTimeout(limit);
+  }
+}
+
 export const httpProbe: Probe = async (url) => {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
+    const target = new URL(url);
+    const address = await addressOf(target.hostname);
+    if (address === null) {
+      return false;
+    }
+    target.hostname = address;
+    const response = await fetch(target, { signal: AbortSignal.timeout(PROBE_TIMEOUT_MS) });
     return response.ok;
   } catch {
     return false;

@@ -237,6 +237,12 @@ importers:
         specifier: 8.3.6
         version: 8.3.6(@types/node@26.6.6)
 
+  apps/front-door:
+    devDependencies:
+      '@types/node':
+        specifier: 26.6.6
+        version: 26.6.6
+
   apps/game:
     dependencies:
       '@arena-quest/adapters-collector':

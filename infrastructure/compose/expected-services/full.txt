@@ -5,6 +5,7 @@ nakama
 event-collector
 dataset
 grafana
+grafana-setup
 mongo
 growthbook
 growthbook-setup

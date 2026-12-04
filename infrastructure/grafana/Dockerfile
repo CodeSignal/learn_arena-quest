@@ -1,15 +1,8 @@
-# Grafana with the Arena Quest data sources, dashboards, and alerts provisioned.
-#
-# Two sets, chosen when the container starts (see start.sh):
-#   /etc/grafana/provisioning             the analytics database and its dashboards
-#   /etc/grafana/provisioning-operations  the same, plus Prometheus, Loki, the
-#                                         services dashboard, and the alerts
-FROM grafana/grafana:13.3.0
-COPY infrastructure/grafana/provisioning /etc/grafana/provisioning
-COPY infrastructure/grafana/provisioning /etc/grafana/provisioning-operations
-COPY infrastructure/grafana/provisioning-operations /etc/grafana/provisioning-operations
-COPY --chmod=755 infrastructure/grafana/start.sh /arena-start.sh
-# 3000 is the sandbox's front door, so Grafana listens elsewhere.
-ENV GF_SERVER_HTTP_PORT=3001
-EXPOSE 3001
-ENTRYPOINT ["/arena-start.sh"]
+# One-off job that prepares Grafana for the sandbox. See setup.mjs.
+FROM node:26.13.0-alpine@sha256:8996bb5821d62a8fd9bb27c1cb07462f3fdce6e47d640c6a881ead0b064ce216
+WORKDIR /setup
+COPY infrastructure/grafana/setup.mjs ./setup.mjs
+COPY infrastructure/grafana/alerts.json ./alerts.json
+COPY infrastructure/grafana/dashboards ./dashboards
+USER node
+CMD ["node", "setup.mjs"]

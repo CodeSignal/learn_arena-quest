@@ -1,0 +1,5 @@
+shared-host
+workspace
+postgres
+mongo
+growthbook

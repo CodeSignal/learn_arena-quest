@@ -6,6 +6,7 @@
 #   .../releases/download/vX/arena-quest-player.tar.gz
 #   .../releases/download/vX/arena-quest-playable.tar.gz
 #   .../releases/download/vX/arena-quest-final.tar.gz
+#   .../releases/download/vX/arena-quest-workspace.tar.gz
 
 name: Release
 
@@ -70,6 +71,13 @@ jobs:
 
       - name: Build archives
         run: node scripts/build-release-archives.js release
+
+      # The sandbox's own programs, already built, for a workspace that can
+      # only run programs (docs/single-host.md).
+      - name: Build the workspace archive
+        run: |
+          pnpm build
+          node scripts/pack-workspace.js release
 
       - name: Attach archives to the release
         run: gh release upload "$TAG" release/*.tar.gz --clobber

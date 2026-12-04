@@ -1,0 +1,7 @@
+shared-host
+workspace
+postgres
+grafana
+prometheus
+loki
+log-shipper

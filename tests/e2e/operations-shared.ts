@@ -218,10 +218,7 @@ export function defineOperationsTests(): void {
     test.setTimeout(120_000);
     const dashboard = JSON.parse(
       readFileSync(
-        join(
-          process.cwd(),
-          'infrastructure/grafana/provisioning-operations/dashboards/operations/arena-services.json',
-        ),
+        join(process.cwd(), 'infrastructure/grafana/dashboards/operations/arena-services.json'),
         'utf8',
       ),
     ) as {

@@ -23,6 +23,15 @@ SINGLE_HOST := 127.0.0.1
 export SINGLE_HOST
 TOPOLOGY_FILES := -f infrastructure/compose/single-host.yml
 endif
+# TOPOLOGY=workspace runs every program of ours in one plain Node workspace,
+# from the release's workspace archive, with only the tools as containers
+# beside it (see docs/single-host.md).
+ifeq ($(TOPOLOGY),workspace)
+SINGLE_HOST := 127.0.0.1
+export SINGLE_HOST
+COMPOSE_FILE := infrastructure/compose/workspace.yml
+export PROFILE
+endif
 # Which published images `make up PULL=1` fetches instead of building.
 IMAGE_PREFIX ?= arena-quest/
 IMAGE_TAG ?= dev
@@ -46,6 +55,7 @@ bootstrap:
 up: bootstrap
 	$(COMPOSE) up -d $(if $(PULL),--no-build --pull always,--build)
 	@$(MAKE) health
+	@./scripts/wait-ready.sh $(PROFILE) $(BASE_URL)
 	@echo $(BASE_URL)
 
 # Stops everything, whichever profile started it, and removes its data. So
@@ -67,7 +77,7 @@ test-verify-profile:
 #   make simulate PROFILE=analytics PLAYERS=200 DAYS=14 SEED=7
 #   make simulate PROFILE=analytics PLAYERS=50 DAYS=7 COMBAT=1   (every kill, pickup, and hit)
 simulate: bootstrap
-	$(COMPOSE) run $(RUN_BUILD) --rm dataset simulate --players $(PLAYERS) --days $(DAYS) --seed $(SEED) $(if $(COMBAT),--combat-events)
+	$(if $(filter workspace,$(TOPOLOGY)),$(SIMULATOR),$(COMPOSE) run $(RUN_BUILD) --rm dataset) simulate --players $(PLAYERS) --days $(DAYS) --seed $(SEED) $(if $(COMBAT),--combat-events)
 
 # Runs a query on the analytics database as the role that may only read.
 #   make sql PROFILE=analytics QUERY="SELECT count(*) FROM sessions"
@@ -84,8 +94,15 @@ endif
 verify-dataset:
 	./scripts/verify-dataset.sh $(PROFILE)
 
-# The sandbox's controls, run inside the workspace-api container.
+# The sandbox's controls, run inside the workspace-api container, and the
+# simulator, run as a container of its own. In a workspace both are programs.
 LAB := $(COMPOSE) exec -T workspace-api node dist/cli.js
+SIMULATOR := $(COMPOSE) run $(RUN_BUILD) --rm --no-deps dataset
+FRONT_DOOR := http://$(if $(SINGLE_HOST),$(SINGLE_HOST),ingress):3000
+ifeq ($(TOPOLOGY),workspace)
+LAB := $(COMPOSE) exec -T workspace node workspace-api/cli.js
+SIMULATOR := $(COMPOSE) exec -T workspace node simulator/cli.js
+endif
 
 # The game server's clock. Needs a profile with Nakama.
 #   make clock PROFILE=backend              show it
@@ -117,7 +134,7 @@ fault: bootstrap
 LOAD_PLAYERS ?= 10
 LOAD_SECONDS ?= 60
 load: bootstrap
-	$(COMPOSE) run $(RUN_BUILD) --rm --no-deps dataset play --url http://$(if $(SINGLE_HOST),$(SINGLE_HOST),ingress):3000 --players $(LOAD_PLAYERS) --seconds $(LOAD_SECONDS) --seed $(SEED)
+	$(SIMULATOR) play --url $(FRONT_DOOR) --players $(LOAD_PLAYERS) --seconds $(LOAD_SECONDS) --seed $(SEED)
 
 # Back to how a new sandbox starts, in about a second: no players, no runs, no
 # coins, no played events, no faults, the clock at the real time. The
@@ -137,7 +154,7 @@ state: bootstrap
 #   make reset PROFILE=backend && make seed PROFILE=backend && make state PROFILE=backend
 SEED_PLAYERS ?= 20
 seed: bootstrap
-	$(COMPOSE) run $(RUN_BUILD) --rm --no-deps dataset seed --url http://$(if $(SINGLE_HOST),$(SINGLE_HOST),ingress):3000 --players $(SEED_PLAYERS) --seed $(SEED)
+	$(SIMULATOR) seed --url $(FRONT_DOOR) --players $(SEED_PLAYERS) --seed $(SEED)
 
 # Builds every image under the names it would be published with, and pushes
 # nothing. A release does the same and then pushes (.github/workflows/release.yml).

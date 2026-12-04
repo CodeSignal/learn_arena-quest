@@ -1,0 +1,9 @@
+shared-host
+workspace
+postgres
+grafana
+mongo
+growthbook
+prometheus
+loki
+log-shipper

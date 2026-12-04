@@ -21,20 +21,22 @@ browser :3000
 
 Start exactly one with `make up PROFILE=<name>`. Only `ingress` ever publishes a port.
 
-| Profile          | Services                                                                                             | What it adds                                        |
-| ---------------- | ---------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| `game` (default) | `ingress`, `workspace-api`                                                                           | The game on its own                                 |
-| `backend`        | + `postgres`, `nakama`                                                                               | Accounts, coins kept by the server, rewards, events |
-| `analytics`      | + `postgres`, `event-collector`, `dataset`, `grafana`                                                | Gameplay events, simulated players, dashboards      |
-| `experiments`    | + `postgres`, `nakama`, `event-collector`, `dataset`, `mongo`, `growthbook`, `growthbook-setup`      | Feature flags, remote configuration, an A/B test    |
-| `operations`     | + `postgres`, `nakama`, `event-collector`, `dataset`, `grafana`, `prometheus`, `loki`, `log-shipper` | Metrics, logs, alerts, faults, and load             |
-| `full`           | all of the above                                                                                     | Everything at once                                  |
+| Profile          | Services                                                                                                              | What it adds                                        |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| `game` (default) | `ingress`, `workspace-api`                                                                                            | The game on its own                                 |
+| `backend`        | + `postgres`, `nakama`                                                                                                | Accounts, coins kept by the server, rewards, events |
+| `analytics`      | + `postgres`, `event-collector`, `dataset`, `grafana`, `grafana-setup`                                                | Gameplay events, simulated players, dashboards      |
+| `experiments`    | + `postgres`, `nakama`, `event-collector`, `dataset`, `mongo`, `growthbook`, `growthbook-setup`                       | Feature flags, remote configuration, an A/B test    |
+| `operations`     | + `postgres`, `nakama`, `event-collector`, `dataset`, `grafana`, `grafana-setup`, `prometheus`, `loki`, `log-shipper` | Metrics, logs, alerts, faults, and load             |
+| `full`           | all of the above                                                                                                      | Everything at once                                  |
 
 `scripts/verify-profile.sh <profile>` checks that Compose renders exactly the services in `infrastructure/compose/expected-services/<profile>.txt` and that the only published host port is 3000.
 
 The ingress looks optional services up per request, so it starts whether or not they are running; a path that belongs to a service that is not there answers 404. Secrets for every service are generated into `.secrets/sandbox.env` by `scripts/bootstrap.sh` and passed to Compose with `--env-file`. `make down` stops everything, whichever profile started it, and removes its data, so the next `make up` starts clean.
 
-Every service has a port of its own and finds the others by environment, containers share nothing but the network, and each waits for what it needs. So the same images run where all containers share one host and start together; see [single-host.md](single-host.md).
+Every service has a port of its own and finds the others by environment, containers share nothing but the network, each waits for what it needs, and none needs a start command or a file put into it. So the same sandbox runs where all containers share one host and start together, and where our own programs run in one workspace from the release's workspace archive with only the tools as containers; see [single-host.md](single-host.md).
+
+Grafana and GrowthBook are the images their makers publish. Each is given what the sandbox needs (data sources, dashboards, alerts; metrics, an experiment, flags) by a one-off job that uses the tool's own API: `infrastructure/grafana/setup.mjs` and `infrastructure/growthbook/setup.mjs`. Each creates only what is missing, so running it again changes nothing that was edited since.
 
 ## The workspace page
 
@@ -142,19 +144,21 @@ Everything is created through the API GrowthBook's own screens use, so each piec
 
 ## Apps and packages
 
-| Path                                                       | Role                                                                                                  |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `apps/workspace`                                           | The page at `/`: the game beside one admin tool                                                       |
-| `apps/game`                                                | Excalibur UI at `/game/`: title, arena, HTML HUD, pause, upgrades, results, localStorage              |
-| `apps/workspace-api`                                       | Which services are up (`/capabilities`), automatic sign-in, and the `make clock/event/fault` commands |
-| `packages/game-core`                                       | Seeded RNG, clamped config, catalogs, scoring, sim-or-engine physics owner. No Excalibur import       |
-| `packages/contracts`                                       | The vendor-neutral ports the game uses, and disabled implementations                                  |
-| `packages/adapters-nakama`, `packages/adapters-growthbook` | The only code that knows those vendors                                                                |
-| `packages/adapters-collector`                              | Sends gameplay events to the event collector                                                          |
-| `apps/event-collector`                                     | Receives events, checks them, stores them in PostgreSQL. Counts what it does; has fault switches      |
-| `apps/simulator`                                           | Simulated players: a dataset made with the real game rules, and live load (`make load`)               |
-| `packages/nakama-runtime`                                  | Nakama's server module, one file per concern: runs, coins, rewards, events, shop, admin               |
-| `packages/test-utils`                                      | Contract tests every adapter must pass                                                                |
+| Path                                                       | Role                                                                                                                   |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `apps/workspace`                                           | The page at `/`: the game beside one admin tool                                                                        |
+| `apps/game`                                                | Excalibur UI at `/game/`: title, arena, HTML HUD, pause, upgrades, results, localStorage                               |
+| `apps/workspace-api`                                       | Which services are up (`/capabilities`), automatic sign-in, and the `make clock/event/fault` commands                  |
+| `apps/front-door`                                          | The front door as a Node program, for a workspace without NGINX: the same routing as `infrastructure/nginx/nginx.conf` |
+| `infrastructure/workspace`                                 | The start program and controls that the workspace archive carries; `scripts/pack-workspace.js` packs it                |
+| `packages/game-core`                                       | Seeded RNG, clamped config, catalogs, scoring, sim-or-engine physics owner. No Excalibur import                        |
+| `packages/contracts`                                       | The vendor-neutral ports the game uses, and disabled implementations                                                   |
+| `packages/adapters-nakama`, `packages/adapters-growthbook` | The only code that knows those vendors                                                                                 |
+| `packages/adapters-collector`                              | Sends gameplay events to the event collector                                                                           |
+| `apps/event-collector`                                     | Receives events, checks them, stores them in PostgreSQL. Counts what it does; has fault switches                       |
+| `apps/simulator`                                           | Simulated players: a dataset made with the real game rules, and live load (`make load`)                                |
+| `packages/nakama-runtime`                                  | Nakama's server module, one file per concern: runs, coins, rewards, events, shop, admin                                |
+| `packages/test-utils`                                      | Contract tests every adapter must pass                                                                                 |
 
 Vendor SDKs stay out of `packages/contracts` and `packages/game-core`. Excalibur belongs in `apps/game`.
 

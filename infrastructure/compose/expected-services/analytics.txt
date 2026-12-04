@@ -4,3 +4,4 @@ postgres
 event-collector
 dataset
 grafana
+grafana-setup

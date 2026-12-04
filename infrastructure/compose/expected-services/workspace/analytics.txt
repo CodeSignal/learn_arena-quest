@@ -1,0 +1,4 @@
+shared-host
+workspace
+postgres
+grafana

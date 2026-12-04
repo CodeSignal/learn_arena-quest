@@ -189,14 +189,14 @@ export function defineEventTests(): void {
     const signIn = grafanaSignIn();
     test.skip(!signIn, 'no .secrets/sandbox.env beside the tests');
     const authorization = `Basic ${Buffer.from(`${signIn?.user ?? ''}:${signIn?.password ?? ''}`).toString('base64')}`;
-    const directory = join(root, 'infrastructure/grafana/provisioning/dashboards/json');
+    const directory = join(root, 'infrastructure/grafana/dashboards');
     let panels = 0;
     for (const file of readdirSync(directory).filter((name) => name.endsWith('.json'))) {
       const dashboard = JSON.parse(readFileSync(join(directory, file), 'utf8')) as {
         uid: string;
         panels: { title: string; targets: { rawSql: string; format: string }[] }[];
       };
-      // The dashboard itself was provisioned.
+      // The dashboard itself was created.
       const found = await request.get(`/grafana/api/dashboards/uid/${dashboard.uid}`, {
         headers: { authorization },
       });
@@ -242,10 +242,7 @@ export function defineEventTests(): void {
     test.skip(!signIn, 'no .secrets/sandbox.env beside the tests');
     const authorization = `Basic ${Buffer.from(`${signIn?.user ?? ''}:${signIn?.password ?? ''}`).toString('base64')}`;
     const dashboard = JSON.parse(
-      readFileSync(
-        join(root, 'infrastructure/grafana/provisioning/dashboards/json/arena-players.json'),
-        'utf8',
-      ),
+      readFileSync(join(root, 'infrastructure/grafana/dashboards/arena-players.json'), 'utf8'),
     ) as { panels: { title: string; targets: { rawSql: string; format: string }[] }[] };
     const run = async (title: string): Promise<unknown[][]> => {
       const target = dashboard.panels.find((panel) => panel.title === title)?.targets[0];

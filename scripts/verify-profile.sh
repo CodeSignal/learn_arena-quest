@@ -14,6 +14,11 @@ cd "${root}"
 
 compose_file="infrastructure/compose/compose.yml"
 expected_file="infrastructure/compose/expected-services/${profile}.txt"
+# TOPOLOGY=workspace checks the workspace-and-tools arrangement instead.
+if [[ "${TOPOLOGY:-compose}" == "workspace" ]]; then
+  compose_file="infrastructure/compose/workspace.yml"
+  expected_file="infrastructure/compose/expected-services/workspace/${profile}.txt"
+fi
 
 if [[ ! -f "${expected_file}" ]]; then
   echo "no expected-services manifest for profile ${profile}: ${expected_file}" >&2

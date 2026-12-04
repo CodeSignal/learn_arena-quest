@@ -350,12 +350,24 @@ Measured 2026-12-04 through port 3000 with Nakama 3.42.0.
 Measured 2026-12-04. The target is any place that runs containers on one shared host: each reached at `127.0.0.1`, each with its own filesystem, only port 3000 public, and only published images.
 
 - **Every service got its own port.** Grafana moved to 3001, GrowthBook to 3200 and 3210 (it has `PORT` for its screens and `BACKEND_PORT` for its API), the event collector to 8090 and 9101. The same ports are used in Docker Compose, so there is one layout to reason about.
-- **Hosts come from the environment** (`<NAME>_HOST`, then `SINGLE_HOST`, then the Compose name). NGINX's and Prometheus's configurations are templates filled in at start; Grafana's provisioning and Fluent Bit's configuration read the environment directly.
+- **Hosts come from the environment** (`<NAME>_HOST`, then `SINGLE_HOST`, then the Compose name). NGINX's and Prometheus's configurations are templates filled in at start; Fluent Bit's configuration reads the environment directly, and the Grafana setup job builds each data source's address from it.
 - **No volumes.** The game's GrowthBook client key was a file in a shared volume; `workspace-api` now asks GrowthBook for it by name. Logs were files in a shared volume; they now travel as UDP packets and syslog. That trades a guarantee (a file is not lost) for independence: a line sent while the log shipper is down is gone.
 - **No start order.** Each service waits for what it needs. `single-host.yml` removes every `depends_on` to keep that honest.
-- **Published images.** A release pushes the ten images this repository builds to the GitHub registry. Only `linux/amd64` is built.
+- **Published images.** A release pushes the ten images this repository builds to the GitHub registry. Only `linux/amd64` is built. Grafana is no longer one of them: it is the vendor's image, with a setup job of ours beside it.
 - **The game server can run from the workspace.** A container's module cannot be changed without rebuilding its image, so `scripts/run-game-server.sh` runs Nakama's own release binary with a module built from the folder. Nakama publishes `linux-amd64` and `linux-arm64` builds; the script was run in a `node:26.13.0-bookworm` container.
 - **Not known for any given host:** whether it restarts a container that exits (hence `KEEP_RUNNING`), and how long the first pull of the images takes there.
+
+## One workspace, with the tools beside it
+
+Measured 2026-12-04. The target is a place where a sandbox is one workspace that can run programs, and other containers run beside it on the same host: public images, given environment variables and nothing else. No start command, no files, no image built for the occasion.
+
+- **Our own programs moved into one archive.** `scripts/pack-workspace.js` packs what was five images (ingress, `workspace-api`, `event-collector`, `simulator`, `growthbook-setup`) plus the Grafana setup and the game server's module into `arena-quest-workspace.tar.gz`: 5.2 MiB, no `node_modules`, started with `node start.mjs`. The collector and the simulator were already built into one file each; the others have no dependencies.
+- **The front door was written again in Node** (`apps/front-door`, no dependencies), because a workspace cannot be assumed to have NGINX. It follows `infrastructure/nginx/nginx.conf` rule for rule: the same precedence, the same header changes, the same page changes for the Nakama Console, the same answer of 404 for a service that is not there. Both are kept: Docker Compose still uses NGINX. Two implementations of one set of rules can drift, so the same browser tests run against both, and `docs/port-routing.md` says a change goes in both.
+- **The archive is built with Node 26 and runs on Node 22.** The stand-in workspace is `node:22.13.1-bookworm`, older than what the code is built with, to leave room for whatever a host provides. Nothing needed changing for it.
+- **The game server runs in the workspace.** Nakama's published image cannot be given the server module or its start-up flags through the environment, so `start.mjs` downloads Nakama's own release (23 MiB, `linux-amd64` or `linux-arm64`) on first start and runs it with the module from the archive, using the same `start.sh` as the image. The download is the one thing a first start needs from the internet beyond the archive itself.
+- **Grafana is the published image, set up over its API.** Grafana's file provisioning needs files inside the container. `infrastructure/grafana/setup.mjs` creates the same three data sources, three dashboards, and eight alert rules through Grafana 13.3.0's HTTP API instead: `/api/datasources`, `/api/dashboards/db`, `/api/folders`, and `/api/v1/provisioning/folder/<uid>/rule-groups/<group>`. Docker Compose uses the same job, so there is one way Grafana gets its content. Two differences from file provisioning, both wanted: what the job creates can be edited and saved in Grafana (the alert rules are sent with `X-Disable-Provenance`), and the job creates only what is missing, so a second run keeps every edit.
+- **Prometheus, Loki, and Fluent Bit stay as images of ours.** Each reads a configuration file and has no environment setting that replaces it. Their published images, given settings alone, would scrape nothing, report usage statistics to their maker, and have no inputs. They are the only images of ours that the workspace arrangement uses, and only in the `operations` and `full` profiles.
+- **Not done:** sending logs from our programs straight to Loki, which would remove the log shipper.
 
 ## Operations stack
 
@@ -372,8 +384,8 @@ Versions read from the images themselves on 2026-12-04 (`--version`).
 - **The collector's metrics are written by hand** (`apps/event-collector/src/metrics.ts`): the text format is a few lines, and no observability SDK enters the codebase. Each metric keeps at most 200 label combinations.
 - **Metrics and fault switches are on a second port** (9101) that the ingress has no route to. An earlier idea, blocking two paths at the ingress, would have failed open the first time a route changed.
 - **Nakama reports counters every 5 seconds** (`--metrics.reporting_freq_sec 5`); at its default of 60 a counter reads 0 for up to a minute. Its latency values read as seconds although some metric names end in `_ms`: `submit_result` read between 0.004 and 0.06 under load, which is plausible only as seconds. This was not checked against a known delay.
-- **Grafana's operations dashboards are a second provisioning folder**, chosen by `GF_PATHS_PROVISIONING`. `make` sets it for `operations` and `full`. Starting those profiles with `docker compose` directly leaves it, and the log files, off.
-- **Alerts are Grafana-managed rules over Prometheus**, provisioned from a file. They need no Alertmanager and no contact point.
+- **Grafana's services dashboard and alerts are created only with `OBSERVABILITY=true`**, which `make` sets for `operations` and `full`. Starting those profiles with `docker compose` directly leaves them, and log shipping, off.
+- **Alerts are Grafana-managed rules over Prometheus**, created by the Grafana setup job from `infrastructure/grafana/alerts.json`. They need no Alertmanager and no contact point.
 - Loki's usage reporting to Grafana Labs is switched off (`analytics.reporting_enabled: false`).
 - Measured: a collector fault with `make load` running takes "Event collector is failing" to firing in under a minute; a game-server reward fault does the same for its alert, and clearing the fault returns it to normal. A browser test does the second on every run.
 
@@ -434,6 +446,8 @@ GrowthBook is three processes: its web front end (1,064 MiB when sampled), its A
 | `experiments` | 2.2 to 2.4 GiB | 2.15 GiB right after the setup job; 2.2 to 2.35 GiB after its browser tests                                                        |
 | `full`        | 2.2 to 2.9 GiB | 2.54 GiB right after the setup job; 2.2 to 2.4 GiB after its tests. 2.9 GiB is with GrowthBook at the most it has been seen to use |
 
+Where our programs run in one workspace (`TOPOLOGY=workspace`), they share one container. It used 64 MiB for `game`, 68 MiB for `analytics`, 150 MiB for `backend`, 170 MiB for `experiments`, 196 MiB for `operations`, and 241 MiB for `full`, the game server included, after each profile's browser tests. The tools beside it use what the first table lists, so each profile's total is within the range above.
+
 ## Unresolved risks
 
 1. GrowthBook is by far the largest part: between 1.0 and 1.8 GiB, varying from start to start. The `experiments` profile needs about 2.4 GiB and `full` up to 2.9 GiB before any load. Its statistics workers are limited by `GB_STATS_ENGINE_POOL_SIZE` (4 by default), which has not been tried here.
@@ -448,5 +462,8 @@ GrowthBook is three processes: its web front end (1,064 MiB when sampled), its A
 10. The experiment in GrowthBook has been "running" since 2026-11-01 whatever the real date. The retention metrics are built not to drift with the clock; the per-player totals are not affected. GrowthBook's own running time and its "days left" estimates are.
 11. A fault switched on in the game server stays on until it is cleared, across restarts of everything but the database. `make fault` with no arguments shows what is on.
 12. Players made by `make load` are stored like real ones: in the analytics data as `game`, and on the leaderboard. They report no A/B group, so they are not in the GrowthBook experiment. Their ids start with `load-`.
-13. Never run on a real single-host platform. Everything in "Running on one host" was proven with Docker Compose imitating one; the first real one may still show something this did not.
+13. Never run on a real single-host platform. Everything in "Running on one host" and "One workspace, with the tools beside it" was proven with Docker Compose imitating one; the first real one may still show something this did not. In particular, which version of Node a real workspace has is not known; the archive is tested on Node 22.13.1.
 14. Where settings are fixed in a platform's configuration instead of generated by `make up`, every sandbox made from it has the same passwords and keys. With automatic sign-in that adds little, but the game server's HTTP key then lets anyone who has read that configuration call the admin RPCs of any sandbox whose address they know.
+15. The front door exists twice: NGINX for Docker Compose, a Node program for a workspace. The same browser tests run against both, but a rule changed in one and not the other is only caught by a test that covers it.
+16. GrowthBook must be told the address people open the sandbox at when its container starts (`APP_ORIGIN`, `API_HOST`). Where that address is not known until a sandbox exists, and a container's settings are fixed beforehand, GrowthBook's screens will not load. Nothing here works around that yet.
+17. A workspace's first start with a game server downloads Nakama from GitHub. A place with no internet access at that moment has no game server.

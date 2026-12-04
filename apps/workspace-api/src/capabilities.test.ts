@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { readCapabilities, serviceDefinitions, serviceHost } from './capabilities.js';
+import { addressOf, readCapabilities, serviceDefinitions, serviceHost } from './capabilities.js';
 
 const none = (): Promise<boolean> => Promise.resolve(false);
 const missing = (): Promise<string | null> => Promise.resolve(null);
@@ -57,4 +57,11 @@ test('each service is looked for by its own name, or on one shared host by its p
   const shared = probes({ SINGLE_HOST: '127.0.0.1' });
   expect(shared.every((url) => url.startsWith('http://127.0.0.1:'))).toBe(true);
   expect(new Set(shared.map((url) => new URL(url).port)).size).toBe(shared.length);
+});
+
+test('an address needs no lookup, and a name nothing has is simply absent', async () => {
+  expect(await addressOf('127.0.0.1')).toBe('127.0.0.1');
+  expect(await addressOf('localhost')).toBe('localhost');
+  // ".invalid" is reserved: no name server has it.
+  expect(await addressOf('no-such-service.invalid')).toBeNull();
 });

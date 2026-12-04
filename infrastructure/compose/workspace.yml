@@ -1,0 +1,136 @@
+# One workspace, with the tools as containers beside it.
+#
+# Some places give a sandbox a single workspace that can only run programs,
+# and run other containers beside it: public images, given settings and
+# nothing else (no start command, no files), all on one shared network where
+# only port 3000 is open to the outside. This file makes Docker Compose do the
+# same, to prove the sandbox works that way (docs/single-host.md):
+#
+#   make up PROFILE=full TOPOLOGY=workspace
+#
+# - `workspace` is a plain Node image with the release's workspace archive
+#   unpacked in it. It runs every program of ours: the front door, the
+#   sandbox's API, the event collector, the game server, and the one-off jobs.
+# - Every other service is a tool, configured by its environment alone. None
+#   has a `command`, a volume, or a start order.
+
+name: arena-quest
+
+x-beside: &beside
+  network_mode: service:shared-host
+
+services:
+  # Owns the shared network and publishes the one port.
+  shared-host:
+    profiles: ['game', 'backend', 'analytics', 'experiments', 'operations', 'full']
+    image: nginx:1.30.6-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311
+    command: ['sleep', 'infinity']
+    stop_grace_period: 1s
+    ports:
+      - '${HOST_PORT:-3000}:3000'
+
+  workspace:
+    <<: *beside
+    profiles: ['game', 'backend', 'analytics', 'experiments', 'operations', 'full']
+    image: arena-quest/workspace:dev
+    build:
+      context: ../..
+      dockerfile: infrastructure/workspace/Dockerfile
+    stop_grace_period: 5s
+    # The sandbox's generated values. A workspace gets them from wherever its
+    # host keeps settings; the tools below are each given only their own.
+    env_file: ../../.secrets/sandbox.env
+    environment:
+      PROFILE: ${PROFILE:-game}
+      GAME_VERSION: ${GAME_VERSION:-final}
+      GAME_UPSTREAM: ${GAME_UPSTREAM:-}
+      AUTO_SIGN_IN: ${AUTO_SIGN_IN:-true}
+      FRAME_ANCESTORS: ${FRAME_ANCESTORS:-'self'}
+
+  postgres:
+    <<: *beside
+    profiles: ['backend', 'analytics', 'experiments', 'operations', 'full']
+    image: postgres:16.15-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # For `make sql`, which runs queries here as the read-only role.
+      ANALYTICS_DB: ${ANALYTICS_DB}
+      ANALYTICS_READER_USER: ${ANALYTICS_READER_USER}
+      ANALYTICS_READER_PASSWORD: ${ANALYTICS_READER_PASSWORD}
+
+  grafana:
+    <<: *beside
+    profiles: ['analytics', 'operations', 'full']
+    image: grafana/grafana:13.3.0
+    environment:
+      GF_SERVER_HTTP_PORT: '3001'
+      GF_SERVER_ROOT_URL: ${PUBLIC_ORIGIN:-http://localhost:3000}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: 'true'
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_SECURITY_ALLOW_EMBEDDING: 'true'
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_AUTH_PROXY_ENABLED: ${AUTO_SIGN_IN:-true}
+      GF_AUTH_PROXY_HEADER_NAME: X-WEBAUTH-USER
+      GF_AUTH_PROXY_HEADER_PROPERTY: username
+      GF_AUTH_PROXY_AUTO_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      GF_ANALYTICS_FEEDBACK_LINKS_ENABLED: 'false'
+      GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: 'false'
+      GF_NEWS_NEWS_FEED_ENABLED: 'false'
+
+  mongo:
+    <<: *beside
+    profiles: ['experiments', 'full']
+    image: mongo:7.0.19
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${GROWTHBOOK_MONGO_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${GROWTHBOOK_MONGO_PASSWORD}
+
+  growthbook:
+    <<: *beside
+    profiles: ['experiments', 'full']
+    image: growthbook/growthbook:5.2.0
+    environment:
+      PORT: '3200'
+      BACKEND_PORT: '3210'
+      APP_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}/growthbook
+      API_HOST: ${PUBLIC_ORIGIN:-http://localhost:3000}/growthbook-api
+      MONGODB_URI: mongodb://${GROWTHBOOK_MONGO_USER}:${GROWTHBOOK_MONGO_PASSWORD}@127.0.0.1:27017/growthbook?authSource=admin
+      JWT_SECRET: ${GROWTHBOOK_JWT_SECRET}
+      ENCRYPTION_KEY: ${GROWTHBOOK_ENCRYPTION_KEY}
+      NODE_ENV: production
+      DISABLE_TELEMETRY: 'true'
+
+  prometheus:
+    <<: *beside
+    profiles: ['operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}prometheus:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: infrastructure/prometheus/Dockerfile
+    environment:
+      SINGLE_HOST: 127.0.0.1
+
+  loki:
+    <<: *beside
+    profiles: ['operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}loki:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: infrastructure/loki/Dockerfile
+
+  log-shipper:
+    <<: *beside
+    profiles: ['operations', 'full']
+    image: ${IMAGE_PREFIX:-arena-quest/}log-shipper:${IMAGE_TAG:-dev}
+    build:
+      context: ../..
+      dockerfile: infrastructure/fluent-bit/Dockerfile
+    environment:
+      LOKI_HOST: 127.0.0.1
