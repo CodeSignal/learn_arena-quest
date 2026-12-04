@@ -29,6 +29,11 @@ export interface ProxyAction {
   tool?: true;
   /** The Nakama Console's page: two small files of ours are added to it. */
   inject?: true;
+  /**
+   * GrowthBook's answer to "where am I?". The address it was started with is
+   * replaced by the one this request came in on.
+   */
+  publicAddress?: true;
   /** Rewrites the path of cookies the service sets: [from, to]. */
   cookiePath?: readonly [string, string];
   /** Headers set on the request passed on. Null removes one a browser sent. */
@@ -111,6 +116,12 @@ export function route(request: RouteRequest, settings: RouteSettings): Action {
   // The sandbox's own API answers (apps/workspace-api/src/sign-in.ts).
   if (path === '/growthbook-api/auth/refresh') {
     return { kind: 'proxy', upstream: 'workspaceApi', path: '/workspace-api/sign-in/growthbook' };
+  }
+  // GrowthBook tells its pages where it is from the address it was started
+  // with. A sandbox's address is often not known until it exists, so the
+  // answer is corrected here to the address the browser is really using.
+  if (path === '/api/init' || path === '/growthbook/api/init') {
+    return { ...growthbookPage('/api/init'), publicAddress: true };
   }
   if (path === '/') {
     // "/" is the workspace page. The Nakama Console also sends itself to "/"

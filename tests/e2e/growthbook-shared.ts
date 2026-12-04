@@ -81,6 +81,22 @@ export function defineGrowthbookTests(): void {
     ).toBe(true);
   });
 
+  test("GrowthBook's pages are told the address the browser is using, whatever it was started with", async ({
+    request,
+    baseURL,
+  }) => {
+    const home = (baseURL ?? 'http://localhost:3000').replace(/\/$/, '');
+    for (const path of ['/api/init', '/growthbook/api/init']) {
+      // As a page of the sandbox asks: the request says which page sent it.
+      const response = await request.get(path, { headers: { referer: `${home}/growthbook/` } });
+      expect(response.ok()).toBe(true);
+      expect(await response.json()).toMatchObject({
+        appOrigin: `${home}/growthbook`,
+        apiHost: `${home}/growthbook-api`,
+      });
+    }
+  });
+
   test('GrowthBook reads the analytics database and cannot change it', async ({ request }) => {
     const { headers } = await open(request);
     const sources = (await (

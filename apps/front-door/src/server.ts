@@ -97,6 +97,34 @@ export function rewriteCookiePath(value: string, from: string, to: string): stri
   );
 }
 
+/**
+ * The address the browser is using for the sandbox: scheme and host, no path.
+ * A page's own requests say which page sent them, and that is the surest
+ * source; a proxy in front may not say whether it was reached over HTTPS.
+ */
+export function publicOrigin(headers: IncomingHttpHeaders): string {
+  const host = headers.host ?? 'localhost';
+  for (const sender of [one(headers.origin), one(headers.referer)]) {
+    const found = /^(https?):\/\/([^/]+)/.exec(sender ?? '');
+    if (found?.[2] === host) {
+      return `${found[1] ?? 'http'}://${host}`;
+    }
+  }
+  return `${one(headers['x-forwarded-proto']) === 'https' ? 'https' : 'http'}://${host}`;
+}
+
+/** GrowthBook's "where am I?" answer, with the sandbox's real address in it. */
+export function withPublicAddress(body: string, origin: string): string {
+  try {
+    const answer = JSON.parse(body) as Record<string, unknown>;
+    answer.appOrigin = `${origin}/growthbook`;
+    answer.apiHost = `${origin}/growthbook-api`;
+    return JSON.stringify(answer);
+  } catch {
+    return body;
+  }
+}
+
 function sendText(res: ServerResponse, status: number, body: string, type = 'text/plain'): void {
   res.writeHead(status, { 'content-type': type, 'content-length': Buffer.byteLength(body) });
   res.end(body);
@@ -179,12 +207,16 @@ function forwardedHeaders(
   delete headers['proxy-connection'];
   delete headers['transfer-encoding'];
   headers.host = req.headers.host ?? 'localhost';
-  headers['x-forwarded-proto'] = one(req.headers['x-forwarded-proto']) ?? 'http';
+  // Whether the browser is on HTTPS, which the services need for their
+  // cookies. Said by the proxy in front, or else read from the page's address.
+  headers['x-forwarded-proto'] =
+    one(req.headers['x-forwarded-proto']) ??
+    (publicOrigin(req.headers).startsWith('https:') ? 'https' : 'http');
   headers['x-forwarded-for'] = req.socket.remoteAddress ?? '';
   // One id per request, so a service's log line can be matched to this one's.
   headers['x-request-id'] = requestId;
-  if (action.inject) {
-    // The page has to arrive uncompressed for its place to be found.
+  if (action.inject || action.publicAddress) {
+    // The answer has to arrive uncompressed to be changed.
     delete headers['accept-encoding'];
   }
   for (const [name, value] of Object.entries(action.setHeaders ?? {})) {
@@ -260,8 +292,14 @@ function passOn(
   upstream.on('response', (answer) => {
     const headers = answerHeaders(answer, action, settings);
     const status = answer.statusCode ?? 502;
-    const isPage = (one(answer.headers['content-type']) ?? '').startsWith('text/html');
-    if (!action.inject || !isPage) {
+    const type = one(answer.headers['content-type']) ?? '';
+    const change =
+      action.inject && type.startsWith('text/html')
+        ? (body: string): string => body.replace('</head>', INJECTED)
+        : action.publicAddress && type.startsWith('application/json')
+          ? (body: string): string => withPublicAddress(body, publicOrigin(req.headers))
+          : null;
+    if (!change) {
       res.writeHead(status, headers);
       answer.on('error', () => res.destroy());
       answer.pipe(res);
@@ -271,7 +309,7 @@ function passOn(
     answer.on('data', (chunk: Buffer) => chunks.push(chunk));
     answer.on('error', () => res.destroy());
     answer.on('end', () => {
-      const page = Buffer.concat(chunks).toString('utf8').replace('</head>', INJECTED);
+      const page = change(Buffer.concat(chunks).toString('utf8'));
       headers['content-length'] = String(Buffer.byteLength(page));
       res.writeHead(status, headers);
       res.end(page);

@@ -80,7 +80,26 @@ case "${GAME_UPSTREAM:-}" in
     ;;
 esac
 
-# 6. Where the services are. In Docker Compose each has its own name. Where
+# 6. GrowthBook's own idea of its address. It was started with PUBLIC_ORIGIN;
+#    the proxy replaces that, in the one answer where GrowthBook tells its
+#    pages where it is, with the address the browser is really using.
+origin="${PUBLIC_ORIGIN:-http://localhost:3000}"
+case "${origin}" in
+  *[!A-Za-z0-9.:/_-]*)
+    echo "PUBLIC_ORIGIN contains characters that are not allowed" >&2
+    exit 1
+    ;;
+esac
+{
+  # The answer has to arrive uncompressed to be changed.
+  printf 'proxy_set_header Accept-Encoding "";\n'
+  printf 'sub_filter_types application/json;\n'
+  printf 'sub_filter_once on;\n'
+  printf "sub_filter '\"appOrigin\":\"%s/growthbook\"' '\"appOrigin\":\"\$page_origin/growthbook\"';\n" "${origin}"
+  printf "sub_filter '\"apiHost\":\"%s/growthbook-api\"' '\"apiHost\":\"\$page_origin/growthbook-api\"';\n" "${origin}"
+} >/tmp/growthbook-address.conf
+
+# 7. Where the services are. In Docker Compose each has its own name. Where
 #    everything shares one host (SINGLE_HOST=127.0.0.1) they differ only by
 #    port. A <NAME>_HOST variable overrides either for one service.
 sed \

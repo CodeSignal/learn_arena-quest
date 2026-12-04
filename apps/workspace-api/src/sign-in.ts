@@ -190,14 +190,27 @@ export async function nakamaConsoleSession(
   if (!settings.enabled || !username || !password) {
     return NOT_FOUND;
   }
-  try {
-    const signedIn = await post(send, `${api}/v2/console/authenticate`, { username, password }, {});
-    if (!signedIn.ok || !hasToken(signedIn.text)) {
-      return NOT_FOUND;
+  // Tried twice: the console refuses a sign-in now and then when several
+  // arrive at once, and a page that got "not found" here would show the
+  // console's own sign-in form for no reason.
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const signedIn = await post(
+        send,
+        `${api}/v2/console/authenticate`,
+        { username, password },
+        {},
+      );
+      if (signedIn.ok && hasToken(signedIn.text)) {
+        const { token } = JSON.parse(signedIn.text) as { token: string };
+        return { status: 200, body: JSON.stringify({ token }), cookies: [] };
+      }
+    } catch {
+      // Not reachable this time.
     }
-    const { token } = JSON.parse(signedIn.text) as { token: string };
-    return { status: 200, body: JSON.stringify({ token }), cookies: [] };
-  } catch {
-    return NOT_FOUND;
+    if (attempt === 1) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
   }
+  return NOT_FOUND;
 }

@@ -115,6 +115,17 @@ describe('the front door routes', () => {
     });
   });
 
+  it("corrects GrowthBook's own idea of its address, under either path", () => {
+    for (const path of ['/api/init', '/growthbook/api/init']) {
+      expect(route({ path }, settings)).toMatchObject({
+        upstream: 'growthbookApp',
+        path: '/api/init',
+        publicAddress: true,
+      });
+    }
+    expect(route({ path: '/api/initial' }, settings)).not.toHaveProperty('publicAddress');
+  });
+
   it('serves the game from files, or from a development server when one is named', () => {
     expect(route({ path: '/game/' }, settings)).toMatchObject({
       kind: 'file',

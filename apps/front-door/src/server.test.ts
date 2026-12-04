@@ -4,7 +4,14 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cookie, createFrontDoor, rewriteCookiePath, syslogHeader } from './server.js';
+import {
+  cookie,
+  createFrontDoor,
+  publicOrigin,
+  rewriteCookiePath,
+  syslogHeader,
+  withPublicAddress,
+} from './server.js';
 
 interface Seen {
   method: string;
@@ -216,6 +223,36 @@ describe('helpers', () => {
       's=1; Path=/gb/auth/x; Secure',
     );
     expect(rewriteCookiePath('s=1; Path=/', '/auth', '/gb/auth')).toBe('s=1; Path=/');
+  });
+
+  it('works out the address the browser is using', () => {
+    const host = 'abc.preview.example.com';
+    // From the page that sent the request, which knows it is on HTTPS.
+    expect(publicOrigin({ host, referer: `https://${host}/growthbook/features` })).toBe(
+      `https://${host}`,
+    );
+    expect(publicOrigin({ host, origin: `https://${host}` })).toBe(`https://${host}`);
+    // A page on another site says nothing about this one.
+    expect(publicOrigin({ host, referer: 'https://elsewhere.example.com/' })).toBe(
+      `http://${host}`,
+    );
+    expect(publicOrigin({ host, 'x-forwarded-proto': 'https' })).toBe(`https://${host}`);
+    expect(publicOrigin({ host: 'localhost:3000' })).toBe('http://localhost:3000');
+  });
+
+  it("puts that address into GrowthBook's answer and leaves the rest alone", () => {
+    const answer = JSON.parse(
+      withPublicAddress(
+        '{"appOrigin":"http://x.invalid/growthbook","apiHost":"http://x.invalid/growthbook-api","cloud":false}',
+        'https://abc.example.com',
+      ),
+    ) as Record<string, unknown>;
+    expect(answer).toEqual({
+      appOrigin: 'https://abc.example.com/growthbook',
+      apiHost: 'https://abc.example.com/growthbook-api',
+      cloud: false,
+    });
+    expect(withPublicAddress('not json', 'https://abc.example.com')).toBe('not json');
   });
 
   it('writes the syslog header the log shipper expects', () => {

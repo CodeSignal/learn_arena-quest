@@ -81,9 +81,11 @@ jobs:
         env:
           APP_BASE_URL: http://localhost:3000
 
+      # GrowthBook is started with an address nobody can open, as it is where
+      # a sandbox's address is not known beforehand. The front door corrects it.
       - name: Browser tests, experiments profile
         run: |
-          make up PROFILE=experiments
+          make up PROFILE=experiments PUBLIC_ORIGIN=http://sandbox.invalid
           LAB_PROFILE=experiments pnpm test:e2e
           make verify-dataset PROFILE=experiments
           make down PROFILE=experiments

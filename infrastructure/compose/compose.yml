@@ -78,6 +78,8 @@ services:
       # Requests are also sent to the log shipper when there is one.
       OBSERVABILITY: ${OBSERVABILITY:-false}
       FRAME_ANCESTORS: ${FRAME_ANCESTORS:-'self'}
+      # What GrowthBook was told its address is, so the proxy can correct it.
+      PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:3000}
     depends_on:
       workspace-api:
         condition: service_healthy

@@ -123,8 +123,8 @@ Every container on one host gets `SINGLE_HOST=127.0.0.1`. `log-shipper` has no s
 
 - **`OBSERVABILITY=true`** on the front door, the game server, the collector, and the Grafana setup, only where Prometheus, Loki, and the log shipper run. It switches on log shipping and gives Grafana the services dashboard and the alerts. `start.mjs` sets it by itself for the `operations` and `full` profiles.
 - **`KEEP_RUNNING=true`** on the one-off jobs' containers where a container that exits is started again. They then stay up, idle, once done. Jobs run by `start.mjs` do not need it.
-- **The address people open** goes in `PUBLIC_ORIGIN`-derived settings: Grafana's `GF_SERVER_ROOT_URL` and GrowthBook's `APP_ORIGIN` and `API_HOST`.
-- **A sandbox shown inside another site's frame** needs that site in `FRAME_ANCESTORS`, for example `FRAME_ANCESTORS="'self' https://example.com"`.
+- **The address people open** does not have to be known beforehand. GrowthBook is started with one (`APP_ORIGIN`, `API_HOST`), and tells its pages to use it; the front door replaces it, in that one answer, with the address the browser is really using. So any value will do, as long as the front door is given the same one in `PUBLIC_ORIGIN` where NGINX is the front door. Grafana's `GF_SERVER_ROOT_URL` needs only its `/grafana/` part to be right.
+- **A sandbox shown inside another site's frame** needs that site in `FRAME_ANCESTORS`, for example `FRAME_ANCESTORS="'self' https://example.com"`. Without it the browser refuses to show the Nakama Console and GrowthBook. `FRAME_ANCESTORS="*"` allows any site, which is reasonable only where the sandbox's address cannot be guessed.
 
 The values `make up` generates into `.secrets/sandbox.env` are passwords and keys for one sandbox. Where settings are fixed in a configuration instead, they are the same for every sandbox made from it: treat that configuration as a secret, and do not reuse its values anywhere that matters.
 
