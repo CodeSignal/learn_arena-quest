@@ -7,6 +7,7 @@ import {
   createDisabledEconomy,
   createDisabledEvents,
   createDisabledFlags,
+  type FlagsPort,
   type LiveOpsServices,
 } from '@arena-quest/contracts';
 
@@ -66,7 +67,42 @@ export async function discover(send: typeof fetch = fetch.bind(globalThis)): Pro
   }
 }
 
-export function buildServices(capabilities: Capabilities): LiveOpsServices {
+function growthbookFlags(clientKey: string): FlagsPort {
+  return createGrowthbookFlags({ apiHost: '/growthbook-api', clientKey, timeoutMs: 2500 });
+}
+
+/**
+ * Flags for a sandbox whose flag service was not there when the game loaded.
+ * It may only be slow to start, so every load asks the sandbox again, and from
+ * the load that finds it the game has real flags. Until then this is exactly
+ * the disabled implementation.
+ */
+export function createLateFlags(findClientKey: () => Promise<string | undefined>): FlagsPort {
+  let current = createDisabledFlags();
+  let found = false;
+  return {
+    async load(playerId: string): Promise<void> {
+      if (!found) {
+        const key = await findClientKey();
+        if (key) {
+          current = growthbookFlags(key);
+          found = true;
+        }
+      }
+      await current.load(playerId);
+    },
+    boolean: (key, fallback) => current.boolean(key, fallback),
+    number: (key, fallback) => current.number(key, fallback),
+    json: (key, fallback) => current.json(key, fallback),
+    exposures: () => current.exposures(),
+    state: () => current.state(),
+  };
+}
+
+export function buildServices(
+  capabilities: Capabilities,
+  look: () => Promise<Capabilities> = discover,
+): LiveOpsServices {
   // Accounts, coins, and live events all come from the one game server.
   const server = capabilities.nakama
     ? createNakamaServices({ baseUrl: '/api/nakama', timeoutMs: 2500, retries: 1 })
@@ -78,12 +114,8 @@ export function buildServices(capabilities: Capabilities): LiveOpsServices {
   return {
     ...server,
     flags: capabilities.growthbookClientKey
-      ? createGrowthbookFlags({
-          apiHost: '/growthbook-api',
-          clientKey: capabilities.growthbookClientKey,
-          timeoutMs: 2500,
-        })
-      : createDisabledFlags(),
+      ? growthbookFlags(capabilities.growthbookClientKey)
+      : createLateFlags(async () => (await look()).growthbookClientKey),
     analytics: capabilities.events
       ? createCollectorAnalytics({ url: '/events-api/events', timeoutMs: 2500 })
       : createDisabledAnalytics(),

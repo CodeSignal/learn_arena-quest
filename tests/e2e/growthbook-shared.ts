@@ -228,4 +228,63 @@ export function defineGrowthbookTests(): void {
       expect(rounds).toBeLessThan(expected.sessions + 200);
     }
   });
+
+  test('a flag service that starts after the game is found without a reload', async ({ page }) => {
+    test.setTimeout(60_000);
+    // The sandbox's answer as it is while GrowthBook is still starting.
+    let started = false;
+    await page.route('**/workspace-api/capabilities', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as { growthbook: unknown };
+      if (!started) {
+        body.growthbook = null;
+      }
+      await route.fulfill({ response, json: body });
+    });
+    await page.goto('/game/?test=1&seed=1');
+    const status = page.getByTestId('hub-status');
+    await expect(status).toContainText('Flags: none');
+
+    started = true;
+    await expect(status).toContainText('Flags: GrowthBook', { timeout: 30_000 });
+  });
+
+  test('a flag changed while the game is open counts in the next round', async ({ page }) => {
+    test.setTimeout(90_000);
+    const coinReward = (): Promise<number> =>
+      page.evaluate(() => {
+        const arena = (window as unknown as { __arena?: { world?: { config: unknown } } }).__arena;
+        return (arena?.world?.config as { coinRewardPerKill: number }).coinRewardPerKill;
+      });
+    // GrowthBook's own answer, with double coins as this test sets it.
+    let double = false;
+    await page.route('**/growthbook-api/api/features/**', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        features: Record<string, { defaultValue: unknown }>;
+      };
+      const flag = body.features['arena.double_coins'];
+      if (flag) {
+        flag.defaultValue = double;
+      }
+      await route.fulfill({ response, json: body });
+    });
+
+    await page.goto('/game/?test=1&seed=1');
+    await expect(page.getByTestId('hub-status')).toContainText('Flags: GrowthBook');
+    await page.getByRole('button', { name: 'Start run' }).click();
+    await expect(page.getByTestId('hud')).toBeVisible();
+    const baseline = await coinReward();
+
+    // A fresh base screen, then the flag is switched on with the game left open.
+    await page.goto('/game/?test=1&seed=1');
+    await expect(page.getByTestId('hub-status')).toContainText('Flags: GrowthBook');
+    double = true;
+    await page.waitForResponse('**/growthbook-api/api/features/**', { timeout: 30_000 });
+    // The answer has arrived; give the game a moment to apply it.
+    await page.waitForTimeout(250);
+    await page.getByRole('button', { name: 'Start run' }).click();
+    await expect(page.getByTestId('hud')).toBeVisible();
+    expect(await coinReward()).toBe(baseline * 2);
+  });
 }

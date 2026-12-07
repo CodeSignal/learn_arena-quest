@@ -6,10 +6,14 @@ import { sanitizeDisplayName } from './sanitize.js';
 import {
   applyServerBalance,
   currentLeaderboard,
+  refreshFlags,
   refreshLiveEvents,
   type GameShell,
 } from './shell.js';
 import { saveProfile } from './storage.js';
+
+/** How often the base screen reads the flags again. */
+const FLAG_REFRESH_MS = 10_000;
 
 /** The player's base: alias, coin balance, the shop, and the leaderboard. */
 export class TitleScene extends Scene {
@@ -53,6 +57,20 @@ export class TitleScene extends Scene {
     this.shell.overlay.show('title');
     this.shell.overlay.aliasInput.focus();
     void this.refreshEvents();
+    void this.rereadFlags();
+    this.flagTimer = window.setInterval(() => void this.rereadFlags(), FLAG_REFRESH_MS);
+  }
+
+  override onDeactivate(): void {
+    window.clearInterval(this.flagTimer);
+  }
+
+  private flagTimer: number | undefined;
+
+  /** While the base is on screen, so a change made in the flag tool is in the next round. */
+  private async rereadFlags(): Promise<void> {
+    await refreshFlags(this.shell);
+    this.render();
   }
 
   /** One server request at a time from this screen, so a double click cannot spend twice. */

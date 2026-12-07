@@ -31,7 +31,10 @@ export type GameShell = {
   lastWorld: World | undefined;
   lastRunWasBest: boolean;
   testMode: boolean;
+  /** The config rounds are played with: the game's own, with flags applied. */
   baseConfig: GameplayConfig;
+  /** The game's own config, before any flag. Flags are always applied to this one. */
+  ownConfig: GameplayConfig;
   /** When false, each round draws a fresh seed, and with it a fresh arena. */
   seedPinned: boolean;
   audio: GameAudio;
@@ -58,6 +61,7 @@ export function createShell(services: LiveOpsServices): GameShell {
     saveProfile(profile);
   }
   overlay.aliasInput.value = profile.displayName;
+  const ownConfig = configFromLocation(window.location.search);
   return {
     overlay,
     profile,
@@ -65,7 +69,8 @@ export function createShell(services: LiveOpsServices): GameShell {
     lastWorld: undefined,
     lastRunWasBest: false,
     testMode,
-    baseConfig: configFromLocation(window.location.search),
+    baseConfig: ownConfig,
+    ownConfig,
     seedPinned: seedIsPinned(window.location.search),
     audio: new GameAudio(testMode || readMuted()),
     services,
@@ -131,6 +136,17 @@ export function bindSoundToggle(shell: GameShell): void {
 }
 
 /**
+ * Reads the flags again and applies them to the game's own config, so a flag
+ * changed while the game is open counts from the next round, and a flag
+ * service that started after the game is picked up.
+ */
+export async function refreshFlags(shell: GameShell): Promise<void> {
+  const { flags } = shell.services;
+  await flags.load(shell.profile.playerId);
+  shell.baseConfig = configWithFlags(shell.ownConfig, flags);
+}
+
+/**
  * Connects to whatever live services the sandbox has, before the first screen:
  * loads flags and applies them to the config, signs in, and takes the saved
  * profile if the server's is further along. Every step is bounded by the
@@ -138,12 +154,11 @@ export function bindSoundToggle(shell: GameShell): void {
  * them down, the game plays exactly as it does on its own.
  */
 export async function startLiveOps(shell: GameShell): Promise<void> {
-  const { backend, flags } = shell.services;
+  const { backend } = shell.services;
   const [, connected] = await Promise.all([
-    flags.load(shell.profile.playerId),
+    refreshFlags(shell),
     backend.connect(shell.profile.playerId),
   ]);
-  shell.baseConfig = configWithFlags(shell.baseConfig, flags);
   if (!connected) {
     return;
   }

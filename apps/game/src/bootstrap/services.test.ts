@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { buildServices, discover, parseCapabilities } from './services.js';
+import { buildServices, createLateFlags, discover, parseCapabilities } from './services.js';
 
 const full = {
   services: [
@@ -57,4 +57,32 @@ test('a sandbox that cannot be asked is treated as having no services', async ()
     growthbookClientKey: undefined,
     events: false,
   });
+});
+
+test('a flag service that starts after the game is found by a later load', async () => {
+  const keys: (string | undefined)[] = [undefined, 'sdk-abc123'];
+  let asked = 0;
+  const flags = createLateFlags(() => Promise.resolve(keys[asked++]));
+
+  await flags.load('player-1');
+  expect(flags.state()).toMatchObject({ provider: 'none', status: 'unavailable' });
+  expect(flags.boolean('arena.double_coins', false)).toBe(false);
+
+  await flags.load('player-1');
+  expect(flags.state().provider).toBe('growthbook');
+  // Once found, the sandbox is not asked again.
+  await flags.load('player-1');
+  expect(asked).toBe(2);
+});
+
+test('without a flag service at the start, the game keeps looking for one', async () => {
+  const none = parseCapabilities({ services: [], growthbook: null });
+  let looked = 0;
+  const services = buildServices(none, () => {
+    looked += 1;
+    return Promise.resolve(none);
+  });
+  await services.flags.load('player-1');
+  expect(looked).toBe(1);
+  expect(services.flags.state()).toMatchObject({ provider: 'none', status: 'unavailable' });
 });
