@@ -8,6 +8,7 @@ import {
   currentLeaderboard,
   refreshFlags,
   refreshLiveEvents,
+  startRound,
   type GameShell,
 } from './shell.js';
 import { saveProfile } from './storage.js';
@@ -25,7 +26,7 @@ export class TitleScene extends Scene {
     document.getElementById('title-form')?.addEventListener('submit', (event) => {
       event.preventDefault();
       this.readAlias();
-      void engine.goToScene('arena');
+      void startRound(this.shell, engine);
     });
     this.shell.overlay.aliasInput.addEventListener('change', () => {
       this.readAlias();

@@ -249,7 +249,7 @@ export function defineGrowthbookTests(): void {
     await expect(status).toContainText('Flags: GrowthBook', { timeout: 30_000 });
   });
 
-  test('a flag changed while the game is open counts in the next round', async ({ page }) => {
+  test('a flag changed while the game is open counts in the very next round', async ({ page }) => {
     test.setTimeout(90_000);
     const coinReward = (): Promise<number> =>
       page.evaluate(() => {
@@ -280,9 +280,7 @@ export function defineGrowthbookTests(): void {
     await page.goto('/game/?test=1&seed=1');
     await expect(page.getByTestId('hub-status')).toContainText('Flags: GrowthBook');
     double = true;
-    await page.waitForResponse('**/growthbook-api/api/features/**', { timeout: 30_000 });
-    // The answer has arrived; give the game a moment to apply it.
-    await page.waitForTimeout(250);
+    // Straight away, with no wait: starting a round reads the flags once more.
     await page.getByRole('button', { name: 'Start run' }).click();
     await expect(page.getByTestId('hud')).toBeVisible();
     expect(await coinReward()).toBe(baseline * 2);

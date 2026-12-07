@@ -146,6 +146,34 @@ export async function refreshFlags(shell: GameShell): Promise<void> {
   shell.baseConfig = configWithFlags(shell.ownConfig, flags);
 }
 
+/** The longest a round waits for the flags before starting with the ones it has. */
+const START_FLAG_WAIT_MS = 1000;
+let starting = false;
+
+/**
+ * Starts a round with the flags as they are right now: reads them once more
+ * first, so a flag changed a moment ago is in this round. A flag service that
+ * is slow or down holds the round up for a second at most.
+ */
+export async function startRound(
+  shell: GameShell,
+  engine: { goToScene(name: string): unknown },
+): Promise<void> {
+  if (starting) {
+    return;
+  }
+  starting = true;
+  try {
+    await Promise.race([
+      refreshFlags(shell),
+      new Promise((resolve) => setTimeout(resolve, START_FLAG_WAIT_MS)),
+    ]);
+  } finally {
+    starting = false;
+  }
+  void engine.goToScene('arena');
+}
+
 /**
  * Connects to whatever live services the sandbox has, before the first screen:
  * loads flags and applies them to the config, signs in, and takes the saved

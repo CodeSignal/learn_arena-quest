@@ -1,5 +1,5 @@
 import { Engine, Keys, Scene } from 'excalibur';
-import { currentLeaderboard, type GameShell } from './shell.js';
+import { currentLeaderboard, startRound, type GameShell } from './shell.js';
 
 export class ResultsScene extends Scene {
   constructor(private readonly shell: GameShell) {
@@ -8,7 +8,7 @@ export class ResultsScene extends Scene {
 
   override onInitialize(engine: Engine): void {
     document.getElementById('restart-button')?.addEventListener('click', () => {
-      void engine.goToScene('arena');
+      void startRound(this.shell, engine);
     });
     document.getElementById('base-button')?.addEventListener('click', () => {
       void engine.goToScene('title');
@@ -70,7 +70,7 @@ export class ResultsScene extends Scene {
 
   override onPreUpdate(engine: Engine): void {
     if (engine.input.keyboard.wasPressed(Keys.Enter)) {
-      void engine.goToScene('arena');
+      void startRound(this.shell, engine);
     } else if (engine.input.keyboard.wasPressed(Keys.B)) {
       void engine.goToScene('title');
     }
