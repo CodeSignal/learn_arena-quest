@@ -19,7 +19,7 @@ test('workspace loads without console errors', async ({ page }) => {
   });
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Arena Quest LiveOps Academy/ })).toBeVisible();
+  await expect(page).toHaveTitle('Arena Quest');
   // The workspace page shows the game itself, in a frame.
   await expect(
     page.frameLocator('[data-testid="game-frame"]').getByRole('button', { name: 'Start run' }),

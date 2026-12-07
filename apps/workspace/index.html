@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Arena Quest LiveOps Academy</title>
+    <title>Arena Quest</title>
     <!-- CodeSignal bespoke design system, copied in by scripts/vendor-design-system.js -->
     <link rel="stylesheet" href="/design-system/colors/colors.css" />
     <link rel="stylesheet" href="/design-system/spacing/spacing.css" />
@@ -33,9 +33,9 @@
         padding: var(--UI-Spacing-spacing-xs) var(--UI-Spacing-spacing-ms);
         border-bottom: 1px solid var(--Colors-Stroke-Default);
       }
-      h1 {
-        margin: 0;
-        color: var(--Colors-Text-Body-Strong);
+      /* With no tool running there is nothing to put in the bar. */
+      header:has(#tools:empty) {
+        display: none;
       }
       /* Until a tool is running, the game has the whole page. */
       .game-alone > .split-panel-divider,
@@ -74,10 +74,7 @@
     </style>
   </head>
   <body>
-    <header>
-      <h1 class="heading-xsmall" id="title"></h1>
-      <nav id="tools" aria-label="Admin tools" data-testid="tools"></nav>
-    </header>
+    <header><nav id="tools" aria-label="Admin tools" data-testid="tools"></nav></header>
     <main id="stage" data-testid="stage"></main>
     <script type="module" src="/src/main.ts"></script>
   </body>

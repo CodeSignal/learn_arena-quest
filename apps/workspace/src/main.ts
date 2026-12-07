@@ -1,4 +1,3 @@
-import { WORKSPACE_TITLE } from './copy.js';
 import {
   availableTools,
   chooseTool,
@@ -85,7 +84,6 @@ const SLOW_CHECK_MS = 15_000;
 const QUICK_CHECKS_FOR_MS = 180_000;
 
 async function start(): Promise<void> {
-  element('title').textContent = WORKSPACE_TITLE;
   const stage = element('stage');
   const nav = element('tools');
   const game = frame('Arena Quest', 'game-frame');
