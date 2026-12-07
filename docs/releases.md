@@ -29,13 +29,17 @@ make up PROFILE=full PULL=1 IMAGE_PREFIX=registry.example.com/arena-quest/ IMAGE
 
 ## Cutting a release
 
-1. Merge to `main` with CI green.
-2. Publish a GitHub release with a new tag, for example `v1`.
-3. `.github/workflows/release.yml` runs lint, type check, and unit tests, builds the five archives, and attaches them to the release.
+Every push to `main` is released at once, by `.github/workflows/release.yml`: it builds the five archives and publishes them as the next version, the newest release's last number plus one (`v0.2.1`, then `v0.2.2`). Nothing is tested on the way, so a change is out about a minute after it is pushed.
 
-For each of the first three versions the workflow installs it from its own lockfile outside the workspace, runs `pnpm check`, and builds it before packing. A version that does not stand on its own fails the release.
+So what is pushed to `main` has to be right already:
 
-Download from a fixed tag (`.../releases/download/v1/arena-quest-player.tar.gz`), not from `latest`, so a new release never changes something already in use.
+1. Run the checks before pushing: lint, type check, unit tests, and the browser tests for whatever the change touches (see the README and `AGENTS.md`).
+2. Push, or merge, to `main`.
+3. `.github/workflows/ci.yml` runs the quick checks beside the release: the secret scan, lint, format, type check, unit tests, the profile check, and a build of every archive in which each earlier version is installed, checked, and built on its own. It does not hold the release back; a failure there means the release that just went out needs a fix.
+
+To start a new line of versions, publish one release by hand with the tag it should start from, for example `v1.0.0`; the next push becomes `v1.0.1`.
+
+Download from a fixed tag (`.../releases/download/v0.2.1/arena-quest-player.tar.gz`) where a new release must never change something already in use, and from `.../releases/latest/download/...` where the newest is wanted.
 
 ## Building the archives locally
 

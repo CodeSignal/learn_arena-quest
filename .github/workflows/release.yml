@@ -1,25 +1,33 @@
-# On a GitHub release: attaches source archives, one per version of the game,
-# and the archive of built programs for a workspace. Nothing else is
-# published: no container images. See docs/releases.md.
+# Every push to main is released at once: the source archives, one per version
+# of the game, and the archive of built programs for a workspace. Nothing else
+# is published: no container images. See docs/releases.md.
 #
-# Download URLs for a tag vX:
-#   .../releases/download/vX/arena-quest-blank.tar.gz
-#   .../releases/download/vX/arena-quest-player.tar.gz
-#   .../releases/download/vX/arena-quest-playable.tar.gz
-#   .../releases/download/vX/arena-quest-final.tar.gz
-#   .../releases/download/vX/arena-quest-workspace.tar.gz
+# The newest release is always at:
+#   .../releases/latest/download/arena-quest-workspace.tar.gz
+#   .../releases/latest/download/arena-quest-blank.tar.gz    (player, playable, final)
+# and a fixed one at .../releases/download/vX.Y.Z/<the same names>.
+#
+# Nothing is tested here, so that a change is out within a minute. The checks
+# run beside it in ci.yml, and the browser tests are run before pushing
+# (AGENTS.md).
 
 name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+# One release at a time, in the order the pushes came.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
-  archives:
+  release:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -38,24 +46,26 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Lint, type check, unit tests
-        run: |
-          pnpm lint
-          pnpm typecheck
-          pnpm test
-
-      - name: Build archives
-        run: node scripts/build-release-archives.js release
-
-      # The sandbox's own programs, already built, for a workspace that can
-      # only run programs (docs/single-host.md).
-      - name: Build the workspace archive
+      # --quick packs the earlier versions as they are; ci.yml proves that each
+      # one installs, checks, and builds on its own.
+      - name: Build the archives
         run: |
           pnpm build
+          node scripts/build-release-archives.js release --quick
           node scripts/pack-workspace.js release
 
-      - name: Attach archives to the release
-        run: gh release upload "$TAG" release/*.tar.gz --clobber
+      # The next version after the newest release: its last number plus one.
+      - name: Publish the release
+        run: |
+          last="$(gh release view --json tagName --jq .tagName 2>/dev/null || true)"
+          if [[ "${last}" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            tag="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+          else
+            tag="v0.1.0"
+          fi
+          gh release create "${tag}" release/*.tar.gz \
+            --target "${GITHUB_SHA}" --title "${tag}" --generate-notes --latest
+          echo "released ${tag}"
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
+          GH_REPO: ${{ github.repository }}

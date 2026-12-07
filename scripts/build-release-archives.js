@@ -7,7 +7,7 @@
 //   arena-quest-playable.tar.gz  the first playable round
 //   arena-quest-final.tar.gz     the final game, design system included
 //
-//   node scripts/build-release-archives.js [output directory]
+//   node scripts/build-release-archives.js [output directory] [--quick]
 //
 // Each of the first three is that folder under snapshots/ plus a lockfile and
 // the licence. Before it is packed, the project is installed from that
@@ -20,7 +20,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outDir = path.resolve(process.argv[2] ?? path.join(root, 'release'));
+const args = process.argv.slice(2);
+// --quick packs the earlier versions as they are, without proving first that
+// each installs, checks, and builds on its own.
+const quick = args.includes('--quick');
+const outDir = path.resolve(
+  args.find((arg) => !arg.startsWith('--')) ?? path.join(root, 'release'),
+);
 const EARLIER_VERSIONS = ['blank', 'player', 'playable'];
 const SKIP = new Set(['node_modules', 'dist', '.vite']);
 
@@ -56,11 +62,14 @@ for (const id of EARLIER_VERSIONS) {
   });
   fs.copyFileSync(path.join(root, 'LICENSE.md'), path.join(dir, 'LICENSE.md'));
 
-  console.log(`\n== ${name}: install, check, build`);
+  console.log(`\n== ${name}: install${quick ? '' : ', check, build'}`);
+  // The lockfile is part of the archive either way.
   run('pnpm', ['install', '--ignore-workspace', '--lockfile-only'], dir);
-  run('pnpm', ['install', '--ignore-workspace', '--frozen-lockfile'], dir);
-  run('pnpm', ['run', 'check'], dir);
-  run('pnpm', ['run', 'build'], dir);
+  if (!quick) {
+    run('pnpm', ['install', '--ignore-workspace', '--frozen-lockfile'], dir);
+    run('pnpm', ['run', 'check'], dir);
+    run('pnpm', ['run', 'build'], dir);
+  }
   for (const generated of SKIP) {
     fs.rmSync(path.join(dir, generated), { recursive: true, force: true });
   }

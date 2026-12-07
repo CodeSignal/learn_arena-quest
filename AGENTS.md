@@ -48,6 +48,10 @@ Guidance for coding agents working on Arena Quest LiveOps Academy.
 - An RPC for whoever runs the sandbox is named `admin_...` and starts with `adminOnly(ctx)`. Metrics, fault switches, and anything else for the sandbox itself are served on a port the ingress has no route to.
 - The baseline dataset in `infrastructure/datasets/baseline/` is generated from the game rules. A change to `packages/game-core` or `apps/simulator` that changes simulated rounds makes it stale, and a test fails saying so. Rebuild it as described in `docs/analytics-data.md` and commit the three files together.
 
+## Releasing
+
+- Every push to `main` is released within about a minute, untested, and anything that downloads the latest release gets it at once. Run lint, type check, the unit tests, and the browser tests for what you changed before pushing to `main`. CI runs only the quick checks, and only beside the release.
+
 ## Definition of done
 
 Every change that completes a piece of work should have:
