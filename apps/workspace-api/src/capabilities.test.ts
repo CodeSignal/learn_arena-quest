@@ -1,5 +1,11 @@
 import { expect, test } from 'vitest';
-import { addressOf, readCapabilities, serviceDefinitions, serviceHost } from './capabilities.js';
+import {
+  addressOf,
+  readCapabilities,
+  readShowGame,
+  serviceDefinitions,
+  serviceHost,
+} from './capabilities.js';
 
 const none = (): Promise<boolean> => Promise.resolve(false);
 const missing = (): Promise<string | null> => Promise.resolve(null);
@@ -64,4 +70,13 @@ test('an address needs no lookup, and a name nothing has is simply absent', asyn
   expect(await addressOf('localhost')).toBe('localhost');
   // ".invalid" is reserved: no name server has it.
   expect(await addressOf('no-such-service.invalid')).toBeNull();
+});
+
+test('the game is shown unless SHOW_GAME is false, and the page is told which', async () => {
+  expect(readShowGame({})).toBe(true);
+  expect(readShowGame({ SHOW_GAME: 'true' })).toBe(true);
+  expect(readShowGame({ SHOW_GAME: '' })).toBe(true);
+  expect(readShowGame({ SHOW_GAME: 'false' })).toBe(false);
+  expect((await readCapabilities(none, missing)).showGame).toBe(true);
+  expect((await readCapabilities(none, missing, undefined, false)).showGame).toBe(false);
 });

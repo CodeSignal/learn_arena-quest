@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { readCapabilities, serviceDefinitions } from './capabilities.js';
+import { readCapabilities, readShowGame, serviceDefinitions } from './capabilities.js';
 import { route } from './handler.js';
 import { readLabSettings } from './lab.js';
 import { startScheduler } from './scheduler.js';
@@ -15,6 +15,7 @@ const PORT = Number(process.env.PORT ?? 8080);
 const signIn = readSignInSettings(process.env);
 const services = serviceDefinitions(process.env);
 const clientKey = growthbookClientKey(signIn);
+const showGame = readShowGame(process.env);
 
 function pathnameOf(url: string | undefined): string {
   const path = url ?? '/';
@@ -47,7 +48,7 @@ function handleRequest(req: IncomingMessage, res: ServerResponse): void {
   // Sign-in calls carry nothing in their body; whatever was sent is discarded.
   req.resume();
   if (method === 'GET' && pathname === '/workspace-api/capabilities') {
-    void readCapabilities(undefined, clientKey, services).then((capabilities) => {
+    void readCapabilities(undefined, clientKey, services, showGame).then((capabilities) => {
       res.setHeader('cache-control', 'no-store');
       writeJson(res, 200, capabilities);
     });

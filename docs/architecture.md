@@ -45,6 +45,8 @@ For `GAME_VERSION=final`, `/` is the workspace page (`apps/workspace`). It asks 
 - with none, shows the game filling the page;
 - otherwise shows the game on the left and one admin tool on the right, in the design system's split panel. The divider can be dragged or moved with the arrow keys, and its position is remembered. Tabs switch between the Nakama Console, GrowthBook, and Grafana without restarting anything or reloading the game.
 
+`SHOW_GAME=false` (for example `make up PROFILE=analytics SHOW_GAME=false`) leaves the game out of the page, for work that is done in a tool alone. The tool then has the whole page, and the game is not loaded. Until a tool is up the page says the tools are starting, so the setting is for profiles that have a tool. The game is still served at `/game/`.
+
 Three things in `infrastructure/nginx/nginx.conf` make that work on a single address:
 
 - **Framing.** GrowthBook and the Nakama Console send headers that forbid being framed at all. The ingress replaces them with a rule allowing only pages from the sandbox's own address (`FRAME_ANCESTORS`, default `'self'`), and the same rule stops those pages loading or calling anything outside it.

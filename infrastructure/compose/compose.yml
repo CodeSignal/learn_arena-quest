@@ -36,6 +36,8 @@ services:
       # Whoever opens the sandbox is signed in to the admin tools. These stay
       # on the server; the browser is only ever given a tool's own session.
       AUTO_SIGN_IN: ${AUTO_SIGN_IN:-true}
+      # `false` leaves the game out of the workspace page: the tools have it all.
+      SHOW_GAME: ${SHOW_GAME:-true}
       GROWTHBOOK_ADMIN_EMAIL: ${GROWTHBOOK_ADMIN_EMAIL}
       GROWTHBOOK_ADMIN_PASSWORD: ${GROWTHBOOK_ADMIN_PASSWORD}
       NAKAMA_CONSOLE_USERNAME: ${NAKAMA_CONSOLE_USERNAME}

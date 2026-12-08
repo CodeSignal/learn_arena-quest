@@ -63,3 +63,47 @@ test('a tool that starts after the page was opened gets its tab without a reload
     7,
   );
 });
+
+test('with the game left out, Grafana has the whole page and the game is never loaded', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  // What the sandbox answers under SHOW_GAME=false; Grafana is still starting at first.
+  let asked = 0;
+  await page.route('**/workspace-api/capabilities', async (route) => {
+    asked += 1;
+    const response = await route.fetch();
+    const body = (await response.json()) as {
+      showGame: boolean;
+      services: { id: string; available: boolean }[];
+    };
+    body.showGame = false;
+    if (asked <= 2) {
+      for (const service of body.services) {
+        service.available = false;
+      }
+    }
+    await route.fulfill({ response, json: body });
+  });
+  const gameRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.startsWith('/game/')) {
+      gameRequests.push(request.url());
+    }
+  });
+
+  await page.goto('/');
+  // Until a tool is up, the page says so instead of showing an empty frame.
+  await expect(page.getByTestId('waiting')).toBeVisible();
+  await expect(page.getByTestId('tool-frame')).toBeHidden();
+
+  const tools = page.getByTestId('tools');
+  await expect(tools.getByRole('button', { name: 'Grafana' })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByTestId('waiting')).toBeHidden();
+  await expect(page.getByTestId('game-frame')).toBeHidden();
+  const tool = page.frameLocator('[data-testid="tool-frame"]');
+  await expect(tool.getByText('Welcome to Grafana')).toBeVisible({ timeout: 30_000 });
+  const width = await page.getByTestId('tool-frame').evaluate((node) => node.clientWidth);
+  expect(width).toBeGreaterThan((page.viewportSize()?.width ?? 0) - 4);
+  expect(gameRequests).toEqual([]);
+});

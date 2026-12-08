@@ -18,8 +18,8 @@
         margin: 0;
       }
       body {
-        display: grid;
-        grid-template-rows: auto minmax(0, 1fr);
+        display: flex;
+        flex-direction: column;
         background: var(--Colors-Backgrounds-Main-Default);
         color: var(--Colors-Text-Body-Default);
         font-family: var(--body-family), system-ui, sans-serif;
@@ -45,6 +45,20 @@
       .game-alone > .split-panel-left {
         flex: 1 1 100% !important;
       }
+      /* SHOW_GAME=false: the tool has the whole page, and until one is up, nothing has. */
+      .tool-alone > .split-panel-divider,
+      .tool-alone > .split-panel-left,
+      .tool-waiting > .split-panel-divider,
+      .tool-waiting > .split-panel-left,
+      .tool-waiting > .split-panel-right {
+        display: none;
+      }
+      .tool-alone > .split-panel-right {
+        flex: 1 1 100% !important;
+      }
+      #waiting {
+        margin: var(--UI-Spacing-spacing-ms);
+      }
       #tools {
         display: flex;
         flex-wrap: wrap;
@@ -53,6 +67,7 @@
         margin-left: auto;
       }
       #stage {
+        flex: 1 1 0;
         min-height: 0;
         position: relative;
       }
@@ -75,6 +90,7 @@
   </head>
   <body>
     <header><nav id="tools" aria-label="Admin tools" data-testid="tools"></nav></header>
+    <p id="waiting" data-testid="waiting" hidden>The tools are starting.</p>
     <main id="stage" data-testid="stage"></main>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -3,6 +3,7 @@ import {
   chooseTool,
   clampSplit,
   parseServices,
+  parseShowGame,
   type ServiceStatus,
   type Tool,
 } from './layout.js';
@@ -50,13 +51,23 @@ function recall(key: string): string | null {
   }
 }
 
-async function fetchServices(): Promise<ServiceStatus[]> {
+interface Answer {
+  services: ServiceStatus[];
+  showGame: boolean;
+}
+
+/** What the sandbox says is running. With no answer, nothing is, and the game shows. */
+async function fetchAnswer(): Promise<Answer> {
   try {
     const response = await fetch('/workspace-api/capabilities', { cache: 'no-store' });
-    return response.ok ? parseServices(await response.json()) : [];
+    if (response.ok) {
+      const raw: unknown = await response.json();
+      return { services: parseServices(raw), showGame: parseShowGame(raw) };
+    }
   } catch {
-    return [];
+    // Not there yet; the next look may find it.
   }
+  return { services: [], showGame: true };
 }
 
 function frame(title: string, testId: string): HTMLIFrameElement {
@@ -86,8 +97,14 @@ const QUICK_CHECKS_FOR_MS = 180_000;
 async function start(): Promise<void> {
   const stage = element('stage');
   const nav = element('tools');
+  const waiting = element('waiting');
+  const first = await fetchAnswer();
   const game = frame('Arena Quest', 'game-frame');
-  game.src = '/game/';
+  // SHOW_GAME=false: the tools have the page and the game is never loaded.
+  let gameShown = first.showGame;
+  if (gameShown) {
+    game.src = '/game/';
+  }
   const toolFrame = frame('Admin tool', 'tool-frame');
 
   // The game on the left, room for one tool's screen on the right. The room
@@ -108,8 +125,10 @@ async function start(): Promise<void> {
   });
   split.getLeftPanel().append(game);
   split.getRightPanel().append(toolFrame);
-  // With no admin tools running, the game has the page to itself.
-  stage.classList.add('game-alone');
+  // With no admin tools running, the game has the page to itself. Without
+  // the game either, a line says the tools are on their way.
+  stage.classList.add(gameShown ? 'game-alone' : 'tool-waiting');
+  waiting.hidden = gameShown;
 
   const buttons = new Map<string, HTMLButtonElement>();
   const order: string[] = [];
@@ -140,14 +159,30 @@ async function start(): Promise<void> {
    * that starts after the page was opened gets its tab without a reload.
    * Tabs are only ever added: a tool that stops answering keeps its tab.
    */
-  const update = async (): Promise<void> => {
-    const all = availableTools(await fetchServices());
+  const update = async (answer?: Answer): Promise<void> => {
+    const { services, showGame } = answer ?? (await fetchAnswer());
+    if (gameShown && !showGame) {
+      // The sandbox's answer came after the page had started with the game.
+      gameShown = false;
+      game.removeAttribute('src');
+      if (buttons.size === 0) {
+        stage.classList.replace('game-alone', 'tool-waiting');
+        waiting.hidden = false;
+      } else {
+        stage.classList.add('tool-alone');
+      }
+    }
+    const all = availableTools(services);
     const added = all.filter((tool) => !buttons.has(tool.id));
     if (added.length === 0) {
       return;
     }
     if (buttons.size === 0) {
-      stage.classList.remove('game-alone');
+      stage.classList.remove('game-alone', 'tool-waiting');
+      waiting.hidden = true;
+      if (!gameShown) {
+        stage.classList.add('tool-alone');
+      }
       // The split works out its sizes again now that both sides show.
       window.dispatchEvent(new Event('resize'));
     }
@@ -179,7 +214,7 @@ async function start(): Promise<void> {
     }
   };
 
-  await update();
+  await update(first);
   const opened = Date.now();
   const again = (): void => {
     const delay = Date.now() - opened < QUICK_CHECKS_FOR_MS ? QUICK_CHECK_MS : SLOW_CHECK_MS;

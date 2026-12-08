@@ -80,6 +80,13 @@ export interface Capabilities {
   services: ServiceStatus[];
   /** Public settings the game needs to read flags. Null until GrowthBook is set up. */
   growthbook: { clientKey: string } | null;
+  /** False when the workspace page is to show the admin tools without the game. */
+  showGame: boolean;
+}
+
+/** SHOW_GAME=false leaves the game out of the workspace page; anything else shows it. */
+export function readShowGame(env: Readonly<Record<string, string | undefined>>): boolean {
+  return env.SHOW_GAME !== 'false';
 }
 
 export type Probe = (url: string) => Promise<boolean>;
@@ -143,6 +150,7 @@ export async function readCapabilities(
   probe: Probe = httpProbe,
   clientKey: ReadClientKey = () => Promise.resolve(null),
   definitions: readonly ServiceDefinition[] = SERVICES,
+  showGame = true,
 ): Promise<Capabilities> {
   const services = await Promise.all(
     definitions.map(async (service): Promise<ServiceStatus> => {
@@ -161,5 +169,6 @@ export async function readCapabilities(
   return {
     services,
     growthbook: key && /^[A-Za-z0-9_-]{4,80}$/.test(key) ? { clientKey: key } : null,
+    showGame,
   };
 }

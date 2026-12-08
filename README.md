@@ -45,7 +45,7 @@ make up PROFILE=operations    # Nakama, the event collector, Grafana, Prometheus
 make up PROFILE=full          # everything
 ```
 
-With a profile running, the workspace page at `http://localhost:3000` shows the game on the left and an admin tool on the right, with a divider you can drag. Tabs switch between the Nakama Console, GrowthBook, and Grafana.
+With a profile running, the workspace page at `http://localhost:3000` shows the game on the left and an admin tool on the right, with a divider you can drag. Tabs switch between the Nakama Console, GrowthBook, and Grafana. `make up PROFILE=analytics SHOW_GAME=false` leaves the game out, so the tool has the whole page.
 
 Each tool opens already signed in as its administrator: a sandbox has one user. `make up PROFILE=full AUTO_SIGN_IN=false` turns that off, and each tool then asks for the sign-in values generated into `.secrets/sandbox.env`.
 

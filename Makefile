@@ -11,6 +11,10 @@ export PUBLIC_ORIGIN
 # every tool ask for the sign-in values in .secrets/sandbox.env.
 AUTO_SIGN_IN ?= true
 export AUTO_SIGN_IN
+# `false` leaves the game out of the workspace page, so the admin tools have
+# all of it. For work that is done in a tool alone.
+SHOW_GAME ?= true
+export SHOW_GAME
 # Profiles with Prometheus and Loki. In these the services also write their
 # logs to a shared folder, and Grafana gets the dashboards and alerts over them.
 OBSERVABILITY := $(if $(filter operations full,$(PROFILE)),true,false)

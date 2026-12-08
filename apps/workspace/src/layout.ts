@@ -56,6 +56,14 @@ export function parseServices(raw: unknown): ServiceStatus[] {
   return services;
 }
 
+/**
+ * Whether the game has its side of the page. Only an explicit `false` from
+ * the sandbox leaves it out: an answer that is missing or malformed shows it.
+ */
+export function parseShowGame(raw: unknown): boolean {
+  return !(raw && typeof raw === 'object' && (raw as { showGame?: unknown }).showGame === false);
+}
+
 /** The admin screens that can be shown right now. */
 export function availableTools(services: readonly ServiceStatus[]): Tool[] {
   const tools: Tool[] = [];

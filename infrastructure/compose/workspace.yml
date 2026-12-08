@@ -45,6 +45,7 @@ services:
       GAME_VERSION: ${GAME_VERSION:-final}
       GAME_UPSTREAM: ${GAME_UPSTREAM:-}
       AUTO_SIGN_IN: ${AUTO_SIGN_IN:-true}
+      SHOW_GAME: ${SHOW_GAME:-true}
       FRAME_ANCESTORS: ${FRAME_ANCESTORS:-'self'}
 
   postgres:

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { availableTools, chooseTool, clampSplit, parseServices } from './layout.js';
+import { availableTools, chooseTool, clampSplit, parseServices, parseShowGame } from './layout.js';
 
 const response = {
   services: [
@@ -64,4 +64,12 @@ test('a saved split is clamped, and nonsense falls back', () => {
   expect(clampSplit('99')).toBe(80);
   expect(clampSplit('abc')).toBe(55);
   expect(clampSplit(null)).toBe(55);
+});
+
+test('the game is left out only when the sandbox says so', () => {
+  expect(parseShowGame({ services: [], showGame: false })).toBe(false);
+  expect(parseShowGame({ services: [], showGame: true })).toBe(true);
+  expect(parseShowGame({ services: [] })).toBe(true);
+  expect(parseShowGame({ showGame: 'false' })).toBe(true);
+  expect(parseShowGame(null)).toBe(true);
 });
