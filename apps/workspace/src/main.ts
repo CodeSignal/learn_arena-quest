@@ -161,16 +161,20 @@ async function start(): Promise<void> {
    */
   const update = async (answer?: Answer): Promise<void> => {
     const { services, showGame } = answer ?? (await fetchAnswer());
-    if (gameShown && !showGame) {
-      // The sandbox's answer came after the page had started with the game.
-      gameShown = false;
-      game.removeAttribute('src');
-      if (buttons.size === 0) {
-        stage.classList.replace('game-alone', 'tool-waiting');
-        waiting.hidden = false;
+    if (gameShown !== showGame) {
+      // The switch was changed while the page was open.
+      gameShown = showGame;
+      if (showGame) {
+        game.src = '/game/';
       } else {
-        stage.classList.add('tool-alone');
+        game.removeAttribute('src');
       }
+      const toolUp = buttons.size > 0;
+      stage.classList.toggle('game-alone', showGame && !toolUp);
+      stage.classList.toggle('tool-waiting', !showGame && !toolUp);
+      stage.classList.toggle('tool-alone', !showGame && toolUp);
+      waiting.hidden = showGame || toolUp;
+      window.dispatchEvent(new Event('resize'));
     }
     const all = availableTools(services);
     const added = all.filter((tool) => !buttons.has(tool.id));

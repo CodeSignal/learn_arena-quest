@@ -47,6 +47,8 @@ For `GAME_VERSION=final`, `/` is the workspace page (`apps/workspace`). It asks 
 
 `SHOW_GAME=false` (for example `make up PROFILE=analytics SHOW_GAME=false`) leaves the game out of the page, for work that is done in a tool alone. The tool then has the whole page, and the game is not loaded. Until a tool is up the page says the tools are starting, so the setting is for profiles that have a tool. The game is still served at `/game/`.
 
+The same can be switched while the sandbox runs: `make page PROFILE=analytics GAME=off` (or `./sandbox.sh page game off` in a workspace), and `GAME=on` to bring the game back. An open page follows within a few seconds, without a reload. `workspace-api` keeps the switch in memory, on a second listener (port 9102) the ingress has no route to.
+
 Three things in `infrastructure/nginx/nginx.conf` make that work on a single address:
 
 - **Framing.** GrowthBook and the Nakama Console send headers that forbid being framed at all. The ingress replaces them with a rule allowing only pages from the sandbox's own address (`FRAME_ANCESTORS`, default `'self'`), and the same rule stops those pages loading or calling anything outside it.

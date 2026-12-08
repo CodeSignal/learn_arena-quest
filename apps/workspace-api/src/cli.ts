@@ -8,16 +8,20 @@
  *   node dist/cli.js fault                    show what is switched on
  *   node dist/cli.js fault set game_rpc_delay_ms=800 collector_error_rate=0.5
  *   node dist/cli.js fault clear
+ *   node dist/cli.js page                     show whether the workspace page shows the game
+ *   node dist/cli.js page game off            leave the game out: the admin tool has the page
+ *   node dist/cli.js page game on
  *   node dist/cli.js reset                    no players, no played events, no faults
  *   node dist/cli.js state                    the game server's state, as JSON
  *
- * `make clock`, `make event`, `make fault`, `make reset`, and `make state`
+ * `make clock`, `make event`, `make fault`, `make page`, `make reset`, and `make state`
  * call these.
  */
 import {
   collectorFaults,
   collectorReset,
   gameServer,
+  pageSwitch,
   parseAssignments,
   parseDuration,
   readLabSettings,
@@ -149,6 +153,28 @@ async function fault(): Promise<void> {
   }
 }
 
+async function page(): Promise<void> {
+  const [what, to] = rest;
+  let body: Record<string, unknown> = {};
+  if (what === 'game' && (to === 'on' || to === 'off')) {
+    body = { showGame: to === 'on' };
+  } else if (what !== undefined) {
+    stop('usage: page [game on | game off]');
+  }
+  const answer = await pageSwitch(settings, body);
+  if (!answer.reached) {
+    stop('workspace-api: not reached');
+  }
+  if (answer.body.ok !== true) {
+    stop(`workspace-api: refused: ${String(answer.body.reason ?? 'no reason given')}`);
+  }
+  say(
+    answer.body.showGame === false
+      ? 'workspace page: the admin tool alone, without the game'
+      : 'workspace page: the game, with the admin tool beside it',
+  );
+}
+
 async function reset(): Promise<void> {
   const [game, collector] = await Promise.all([
     gameServer(settings, 'admin_reset', {}),
@@ -183,11 +209,11 @@ async function state(): Promise<void> {
   say(JSON.stringify(report, null, 2));
 }
 
-const commands: Record<string, () => Promise<void>> = { clock, event, fault, reset, state };
+const commands: Record<string, () => Promise<void>> = { clock, event, fault, page, reset, state };
 const run = commands[command ?? ''];
 if (!run) {
   stop(
-    'usage: clock | event | fault | reset | state   (see the top of apps/workspace-api/src/cli.ts)',
+    'usage: clock | event | fault | page | reset | state   (see the top of apps/workspace-api/src/cli.ts)',
   );
 }
 await run();

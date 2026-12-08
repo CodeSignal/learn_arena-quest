@@ -15,6 +15,8 @@ export interface LabSettings {
   nakamaHttpKey: string;
   /** The event collector's admin listener, on the sandbox's own network. */
   collector: string;
+  /** This API's own admin listener, on the sandbox's own network. */
+  page: string;
 }
 
 export function readLabSettings(env: Readonly<Record<string, string | undefined>>): LabSettings {
@@ -22,6 +24,7 @@ export function readLabSettings(env: Readonly<Record<string, string | undefined>
     nakama: `http://${serviceHost(env, 'NAKAMA_HOST', 'nakama')}:7350`,
     nakamaHttpKey: env.NAKAMA_RUNTIME_HTTP_KEY ?? '',
     collector: `http://${serviceHost(env, 'EVENT_COLLECTOR_HOST', 'event-collector')}:9101`,
+    page: `http://${serviceHost(env, 'WORKSPACE_API_HOST', 'workspace-api')}:9102`,
   };
 }
 
@@ -95,6 +98,15 @@ export function collectorFaults(
   send: Send = fetch,
 ): Promise<Answer> {
   return post(send, `${settings.collector}/faults`, body);
+}
+
+/** Reads or changes whether the workspace page shows the game. */
+export function pageSwitch(
+  settings: LabSettings,
+  body: unknown,
+  send: Send = fetch,
+): Promise<Answer> {
+  return post(send, `${settings.page}/page`, body);
 }
 
 /** Removes the played events from the analytics database. The simulated players stay. */

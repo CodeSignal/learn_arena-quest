@@ -51,7 +51,7 @@ PLAYERS ?= 1000
 DAYS ?= 30
 SEED ?= 42
 
-.PHONY: up down health bootstrap verify-profile test-verify-profile simulate sql verify-dataset clock event fault load reset state seed images
+.PHONY: up down health bootstrap verify-profile test-verify-profile simulate sql verify-dataset clock event fault page load reset state seed images
 
 bootstrap:
 	@./scripts/bootstrap.sh
@@ -105,7 +105,7 @@ LAB := $(COMPOSE) exec -T workspace-api node dist/cli.js
 SIMULATOR := $(COMPOSE) run $(RUN_BUILD) --rm --no-deps dataset
 FRONT_DOOR := http://$(if $(SINGLE_HOST),$(SINGLE_HOST),ingress):3000
 ifeq ($(TOPOLOGY),workspace)
-LAB := $(COMPOSE) exec -T workspace node workspace-api/cli.js
+LAB := $(COMPOSE) exec -T -e SINGLE_HOST=127.0.0.1 workspace node workspace-api/cli.js
 SIMULATOR := $(COMPOSE) exec -T workspace node simulator/cli.js
 endif
 
@@ -131,6 +131,13 @@ event: bootstrap
 #   make fault PROFILE=full CLEAR=1
 fault: bootstrap
 	@$(LAB) fault $(if $(CLEAR),clear,$(if $(SET),set $(SET),))
+
+# The workspace page with or without the game. Without it the admin tool has
+# the whole page. SHOW_GAME=false at `make up` starts a sandbox that way.
+#   make page PROFILE=analytics GAME=off
+#   make page PROFILE=analytics GAME=on
+page: bootstrap
+	@$(LAB) page $(if $(GAME),game $(GAME),)
 
 # Live load: players playing right now, through the sandbox's front door. They
 # send events to the collector and, where there is a game server, report runs.

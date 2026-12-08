@@ -55,6 +55,7 @@ test('the game server is called with its server key, on the sandbox network', as
   expect(readLabSettings({ SINGLE_HOST: '127.0.0.1' })).toMatchObject({
     nakama: 'http://127.0.0.1:7350',
     collector: 'http://127.0.0.1:9101',
+    page: 'http://127.0.0.1:9102',
   });
 });
 

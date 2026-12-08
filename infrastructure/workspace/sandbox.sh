@@ -6,6 +6,7 @@
 #   ./sandbox.sh event friday-cup 10m   a new live event
 #   ./sandbox.sh fault set game_rpc_delay_ms=800
 #   ./sandbox.sh fault clear
+#   ./sandbox.sh page game off          the admin tool alone, without the game
 #   ./sandbox.sh reset                  a new sandbox's state
 #   ./sandbox.sh seed [players] [seed]  a fixed cast of players
 #   ./sandbox.sh state                  the game server's state as JSON
@@ -21,7 +22,7 @@ command="${1:-}"
 [[ $# -gt 0 ]] && shift
 
 case "${command}" in
-  clock | event | fault | reset | state)
+  clock | event | fault | page | reset | state)
     exec node workspace-api/cli.js "${command}" "$@"
     ;;
   seed)

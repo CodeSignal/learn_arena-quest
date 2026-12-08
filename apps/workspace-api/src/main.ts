@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { readCapabilities, readShowGame, serviceDefinitions } from './capabilities.js';
 import { route } from './handler.js';
 import { readLabSettings } from './lab.js';
+import { pageRequest } from './page.js';
 import { startScheduler } from './scheduler.js';
 import {
   growthbookClientKey,
@@ -15,7 +16,9 @@ const PORT = Number(process.env.PORT ?? 8080);
 const signIn = readSignInSettings(process.env);
 const services = serviceDefinitions(process.env);
 const clientKey = growthbookClientKey(signIn);
-const showGame = readShowGame(process.env);
+// Whether the workspace page shows the game. SHOW_GAME gives the start; the
+// `page` control changes it while the sandbox runs.
+let showGame = readShowGame(process.env);
 
 function pathnameOf(url: string | undefined): string {
   const path = url ?? '/';
@@ -76,6 +79,29 @@ function handleRequest(req: IncomingMessage, res: ServerResponse): void {
 const server = createServer(handleRequest);
 server.listen(PORT, '0.0.0.0', () => {
   process.stdout.write(`workspace-api listening on ${String(PORT)}\n`);
+});
+
+// For whoever runs the sandbox: a second listener the ingress has no route to.
+const ADMIN_PORT = Number(process.env.ADMIN_PORT ?? 9102);
+createServer((req, res) => {
+  const chunks: Buffer[] = [];
+  req.on('data', (chunk: Buffer) => {
+    if (chunks.length < 16) {
+      chunks.push(chunk);
+    }
+  });
+  req.on('end', () => {
+    const result = pageRequest(
+      req.method ?? 'GET',
+      pathnameOf(req.url),
+      Buffer.concat(chunks).toString('utf8'),
+      showGame,
+    );
+    showGame = result.showGame;
+    writeJson(res, result.status, result.body);
+  });
+}).listen(ADMIN_PORT, '0.0.0.0', () => {
+  process.stdout.write(`workspace-api admin listening on ${String(ADMIN_PORT)}\n`);
 });
 
 // The game server's scheduler: every TICK_SECONDS (15 unless set; 0 for never).

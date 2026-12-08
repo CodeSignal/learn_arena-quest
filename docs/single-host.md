@@ -29,6 +29,7 @@ Use the first where a sandbox is a workspace that can run programs but cannot bu
 | 8080                   | `workspace-api`                                                    | The front door                                  |
 | 8090                   | `event-collector`: events                                          | The front door, the game server                 |
 | 9101                   | `event-collector`: metrics, fault switches, reset                  | Prometheus, `workspace-api`                     |
+| 9102                   | `workspace-api`: the workspace page's switch                       | `workspace-api`'s own controls                  |
 | 7350, 7351             | Nakama: API and console                                            | The front door, `workspace-api`                 |
 | 7348, 7349             | Nakama: its own internal listeners                                 | Nothing of ours                                 |
 | 9100                   | Nakama: metrics                                                    | Prometheus                                      |

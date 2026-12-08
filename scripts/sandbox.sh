@@ -36,7 +36,7 @@ build() {
 front_door="http://${INGRESS_HOST:-${SINGLE_HOST:-127.0.0.1}}:3000"
 
 case "${command}" in
-  clock | event | fault | reset | state)
+  clock | event | fault | page | reset | state)
     build @arena-quest/workspace-api apps/workspace-api/dist/cli.js
     exec node apps/workspace-api/dist/cli.js "${command}" "$@"
     ;;

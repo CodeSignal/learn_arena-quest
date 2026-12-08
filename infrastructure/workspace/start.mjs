@@ -42,7 +42,11 @@ export function plan(profile, env = {}) {
   }
   const node = process.execPath;
   const services = [
-    { name: 'workspace-api', command: [node, 'workspace-api/main.js'], env: { PORT: '8080' } },
+    {
+      name: 'workspace-api',
+      command: [node, 'workspace-api/main.js'],
+      env: { PORT: '8080', ADMIN_PORT: '9102' },
+    },
   ];
   const jobs = [];
   if (WITH_EVENTS.includes(profile)) {

@@ -13,7 +13,7 @@ Only the front door publishes `0.0.0.0:3000`. Every other process is internal. E
 - `/api/init` and `/growthbook/api/init` are GrowthBook's answer to its pages about where it is. The address in it is replaced with the one the browser is using.
 - `X-Server-Key` is removed from requests to the event collector: only the game server, from inside the sandbox, may present it.
 
-Not routed, on purpose: Prometheus (`:9090`), Loki (`:3100`), Nakama's metrics (`:9100`), and the event collector's metrics, fault switches, and reset (`:9101`). The full list of ports is in [single-host.md](single-host.md). They are reachable only from inside the sandbox's network. Grafana is the way to their data.
+Not routed, on purpose: Prometheus (`:9090`), Loki (`:3100`), Nakama's metrics (`:9100`), the event collector's metrics, fault switches, and reset (`:9101`), and the workspace page's switch (`:9102`). The full list of ports is in [single-host.md](single-host.md). They are reachable only from inside the sandbox's network. Grafana is the way to their data.
 
 ## Tested routes
 

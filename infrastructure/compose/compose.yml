@@ -29,8 +29,11 @@ services:
       dockerfile: apps/workspace-api/Dockerfile
     expose:
       - '8080'
+      # The page switch, for `make page`. The ingress has no route to it.
+      - '9102'
     environment:
       PORT: '8080'
+      ADMIN_PORT: '9102'
       APP_VERSION: '0.1.0'
       SINGLE_HOST: ${SINGLE_HOST:-}
       # Whoever opens the sandbox is signed in to the admin tools. These stay
